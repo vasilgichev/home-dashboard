@@ -1,0 +1,197 @@
+// A fake Home Assistant so the dashboard can be previewed without a server.
+// Open index.html?demo to use it.
+
+const AREAS = [
+  { area_id: 'living_room', name: 'Living Room' },
+  { area_id: 'kitchen', name: 'Kitchen' },
+  { area_id: 'bedroom', name: 'Bedroom' },
+  { area_id: 'office', name: 'Office' },
+  { area_id: 'entrance', name: 'Entrance' },
+  { area_id: 'garden', name: 'Garden' },
+];
+
+function cameraImage(label, hue) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="hsl(${hue},35%,38%)"/><stop offset="1" stop-color="hsl(${hue + 40},30%,14%)"/></linearGradient></defs>
+  <rect width="640" height="360" fill="url(#g)"/>
+  <rect x="0" y="250" width="640" height="110" fill="hsla(${hue},25%,10%,.55)"/>
+  <rect x="380" y="120" width="150" height="140" rx="6" fill="hsla(${hue},20%,70%,.18)"/>
+  <rect x="80" y="160" width="190" height="100" rx="6" fill="hsla(${hue},20%,80%,.12)"/>
+  <text x="24" y="40" font-family="-apple-system,Helvetica" font-size="20" fill="rgba(255,255,255,.75)">${label}</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+const now = () => new Date().toISOString();
+
+function e(entity_id, state, attributes, area) {
+  return { entity_id, state, attributes, area, last_changed: now(), last_updated: now() };
+}
+
+const ENTITIES = [
+  // Living room
+  e('light.living_room_ceiling', 'on', { friendly_name: 'Living Room Ceiling Light', brightness: 204, color_mode: 'color_temp', color_temp_kelvin: 3000, supported_color_modes: ['color_temp'], min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 }, 'living_room'),
+  e('light.living_room_floor_lamp', 'on', { friendly_name: 'Living Room Floor Lamp', brightness: 150, color_mode: 'hs', rgb_color: [255, 147, 76], supported_color_modes: ['hs', 'color_temp'] }, 'living_room'),
+  e('media_player.living_room_tv', 'playing', { friendly_name: 'Living Room TV', device_class: 'tv', media_title: 'Planet Earth III', media_artist: 'BBC', volume_level: 0.32, is_volume_muted: false, supported_features: 152463 }, 'living_room'),
+  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463 }, 'living_room'),
+  e('climate.living_room', 'heat', { friendly_name: 'Living Room Thermostat', current_temperature: 20.5, temperature: 21.5, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, current_humidity: 46 }, 'living_room'),
+  e('cover.living_room_blinds', 'open', { friendly_name: 'Living Room Blinds', device_class: 'blind', current_position: 60, supported_features: 15 }, 'living_room'),
+  e('sensor.living_room_temperature', '20.5', { friendly_name: 'Living Room Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'living_room'),
+  e('sensor.living_room_humidity', '46', { friendly_name: 'Living Room Humidity', device_class: 'humidity', unit_of_measurement: '%' }, 'living_room'),
+
+  // Kitchen
+  e('light.kitchen_pendants', 'off', { friendly_name: 'Kitchen Pendants', supported_color_modes: ['brightness'] }, 'kitchen'),
+  e('light.kitchen_under_cabinet', 'on', { friendly_name: 'Kitchen Under Cabinet', brightness: 255, color_mode: 'brightness', supported_color_modes: ['brightness'] }, 'kitchen'),
+  e('switch.coffee_machine', 'off', { friendly_name: 'Coffee Machine', device_class: 'outlet', icon: 'mdi:coffee-maker' }, 'kitchen'),
+  e('switch.dishwasher', 'on', { friendly_name: 'Dishwasher', icon: 'mdi:dishwasher' }, 'kitchen'),
+  e('binary_sensor.kitchen_leak', 'off', { friendly_name: 'Kitchen Leak Sensor', device_class: 'moisture' }, 'kitchen'),
+  e('sensor.kitchen_temperature', '21.8', { friendly_name: 'Kitchen Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'kitchen'),
+
+  // Bedroom
+  e('light.bedroom_bedside', 'on', { friendly_name: 'Bedroom Bedside Lamp', brightness: 77, color_mode: 'color_temp', supported_color_modes: ['color_temp', 'hs'] }, 'bedroom'),
+  e('light.bedroom_ceiling', 'off', { friendly_name: 'Bedroom Ceiling', supported_color_modes: ['brightness'] }, 'bedroom'),
+  e('fan.bedroom_fan', 'off', { friendly_name: 'Bedroom Fan', percentage: 0, supported_features: 1 }, 'bedroom'),
+  e('cover.bedroom_curtains', 'closed', { friendly_name: 'Bedroom Curtains', device_class: 'curtain', current_position: 0, supported_features: 15 }, 'bedroom'),
+  e('binary_sensor.bedroom_window', 'off', { friendly_name: 'Bedroom Window', device_class: 'window' }, 'bedroom'),
+  e('sensor.bedroom_temperature', '19.4', { friendly_name: 'Bedroom Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'bedroom'),
+  e('sensor.bedroom_humidity', '52', { friendly_name: 'Bedroom Humidity', device_class: 'humidity', unit_of_measurement: '%' }, 'bedroom'),
+
+  // Office
+  e('light.office_desk', 'on', { friendly_name: 'Office Desk Lamp', brightness: 230, color_mode: 'brightness', supported_color_modes: ['brightness'] }, 'office'),
+  e('switch.office_monitor', 'on', { friendly_name: 'Office Monitor', icon: 'mdi:monitor' }, 'office'),
+  e('climate.office', 'off', { friendly_name: 'Office Air Conditioner', current_temperature: 22.1, temperature: 22, hvac_action: 'off', hvac_modes: ['off', 'cool', 'dry', 'fan_only'], min_temp: 16, max_temp: 30, target_temp_step: 1 }, 'office'),
+  e('binary_sensor.office_motion', 'on', { friendly_name: 'Office Motion', device_class: 'motion' }, 'office'),
+
+  // Entrance
+  e('lock.front_door', 'locked', { friendly_name: 'Front Door Lock', supported_features: 0 }, 'entrance'),
+  e('binary_sensor.front_door', 'off', { friendly_name: 'Front Door', device_class: 'door' }, 'entrance'),
+  e('light.porch', 'off', { friendly_name: 'Porch Light', supported_color_modes: ['onoff'] }, 'entrance'),
+  e('camera.front_door', 'idle', { friendly_name: 'Front Door Camera', entity_picture: cameraImage('Front Door', 30) }, 'entrance'),
+
+  // Garden
+  e('valve.garden_sprinkler', 'closed', { friendly_name: 'Garden Sprinklers', icon: 'mdi:sprinkler-variant' }, 'garden'),
+  e('light.garden_lights', 'off', { friendly_name: 'Garden Lights', supported_color_modes: ['onoff'], icon: 'mdi:outdoor-lamp' }, 'garden'),
+  e('cover.garage_door', 'closed', { friendly_name: 'Garage Door', device_class: 'garage', supported_features: 3 }, 'garden'),
+  e('camera.backyard', 'idle', { friendly_name: 'Backyard Camera', entity_picture: cameraImage('Backyard', 140) }, 'garden'),
+
+  // Scenes
+  e('scene.good_morning', '2026-01-01T07:00:00', { friendly_name: 'Good Morning', icon: 'mdi:weather-sunset-up' }, null),
+  e('scene.arrive_home', '2026-01-01T07:00:00', { friendly_name: 'Arrive Home', icon: 'mdi:home-import-outline' }, null),
+  e('scene.movie_night', '2026-01-01T07:00:00', { friendly_name: 'Movie Night', icon: 'mdi:movie-open-outline' }, 'living_room'),
+  e('scene.good_night', '2026-01-01T07:00:00', { friendly_name: 'Good Night', icon: 'mdi:weather-night' }, null),
+];
+
+export class DemoConnection extends EventTarget {
+  constructor() {
+    super();
+    this.hassUrl = '';
+    this.states = new Map(ENTITIES.map(({ area, ...s }) => [s.entity_id, structuredClone(s)]));
+    this.areaOf = Object.fromEntries(ENTITIES.map((x) => [x.entity_id, x.area]));
+    this.listeners = [];
+  }
+
+  get connected() { return true; }
+  async connect() {}
+  async ping() {}
+  reconnectNow() {}
+  close() {}
+
+  async subscribeEvents(_type, cb) { this.listeners.push(cb); }
+  async getStates() { return [...this.states.values()].map((s) => structuredClone(s)); }
+  async getAreas() { return AREAS; }
+  async getDevices() { return []; }
+  async getEntityRegistry() {
+    return Object.entries(this.areaOf).map(([entity_id, area_id]) => ({ entity_id, area_id }));
+  }
+
+  set(id, state, attrs = {}) {
+    const old = this.states.get(id);
+    const next = { ...old, state: state ?? old.state, attributes: { ...old.attributes, ...attrs }, last_updated: now() };
+    if (next.state !== old.state) next.last_changed = now();
+    this.states.set(id, next);
+    const event = { event_type: 'state_changed', data: { entity_id: id, old_state: old, new_state: structuredClone(next) } };
+    for (const cb of this.listeners) cb(event);
+  }
+
+  async callService(domain, service, data = {}) {
+    const ids = [].concat(data.entity_id || []);
+    await new Promise((r) => setTimeout(r, 120));
+    for (const id of ids) this.apply(domain, service, id, data);
+  }
+
+  apply(domain, service, id, data) {
+    const s = this.states.get(id);
+    if (!s) return;
+    const a = s.attributes;
+    const on = s.state === 'on';
+    switch (`${domain}.${service}`) {
+      case 'light.toggle': return this.apply(domain, on ? 'turn_off' : 'turn_on', id, {});
+      case 'light.turn_on': {
+        const attrs = { brightness: a.brightness || 255 };
+        if (data.brightness_pct != null) attrs.brightness = Math.round(data.brightness_pct * 2.55);
+        if (data.rgb_color) Object.assign(attrs, { rgb_color: data.rgb_color, color_mode: 'hs' });
+        if (data.color_temp_kelvin) Object.assign(attrs, { color_temp_kelvin: data.color_temp_kelvin, color_mode: 'color_temp' });
+        return this.set(id, 'on', attrs);
+      }
+      case 'light.turn_off': return this.set(id, 'off');
+      case 'switch.toggle':
+      case 'input_boolean.toggle': return this.set(id, on ? 'off' : 'on');
+      case 'fan.toggle': return this.set(id, on ? 'off' : 'on', { percentage: on ? 0 : a.percentage || 50 });
+      case 'fan.set_percentage': return this.set(id, data.percentage > 0 ? 'on' : 'off', { percentage: data.percentage });
+      case 'fan.turn_off': return this.set(id, 'off', { percentage: 0 });
+      case 'cover.open_cover': return this.set(id, 'open', { current_position: 100 });
+      case 'cover.close_cover': return this.set(id, 'closed', { current_position: 0 });
+      case 'cover.stop_cover': return undefined;
+      case 'cover.set_cover_position': return this.set(id, data.position > 0 ? 'open' : 'closed', { current_position: data.position });
+      case 'lock.lock': return this.set(id, 'locked');
+      case 'lock.unlock': return this.set(id, 'unlocked');
+      case 'valve.open_valve': return this.set(id, 'open');
+      case 'valve.close_valve': return this.set(id, 'closed');
+      case 'climate.set_temperature': {
+        const action = s.state === 'heat' ? (data.temperature > a.current_temperature ? 'heating' : 'idle')
+          : s.state === 'cool' ? (data.temperature < a.current_temperature ? 'cooling' : 'idle') : a.hvac_action;
+        return this.set(id, null, { temperature: data.temperature, hvac_action: action });
+      }
+      case 'climate.set_hvac_mode': {
+        const m = data.hvac_mode;
+        const action = m === 'off' ? 'off' : m === 'heat' ? 'heating' : m === 'cool' ? 'cooling' : 'idle';
+        return this.set(id, m, { hvac_action: action });
+      }
+      case 'media_player.media_play_pause': return this.set(id, s.state === 'playing' ? 'paused' : 'playing');
+      case 'media_player.media_play': return this.set(id, 'playing');
+      case 'media_player.media_pause': return this.set(id, 'paused');
+      case 'media_player.toggle': return this.set(id, s.state === 'off' ? 'idle' : 'off');
+      case 'media_player.turn_on': return this.set(id, 'idle');
+      case 'media_player.turn_off': return this.set(id, 'off');
+      case 'media_player.volume_set': return this.set(id, null, { volume_level: data.volume_level });
+      case 'media_player.media_next_track':
+      case 'media_player.media_previous_track': return this.set(id, 'playing', { media_title: a.media_title === 'Weightless' ? 'Electra' : 'Weightless' });
+      case 'scene.turn_on': return this.runScene(id);
+      default: return undefined;
+    }
+  }
+
+  runScene(id) {
+    this.set(id, now());
+    const lights = [...this.states.keys()].filter((k) => k.startsWith('light.'));
+    if (id === 'scene.good_night') {
+      lights.forEach((l) => this.set(l, 'off'));
+      this.set('lock.front_door', 'locked');
+      this.set('media_player.living_room_tv', 'off');
+    } else if (id === 'scene.movie_night') {
+      this.set('light.living_room_ceiling', 'off');
+      this.set('light.living_room_floor_lamp', 'on', { brightness: 40 });
+      this.set('cover.living_room_blinds', 'closed', { current_position: 0 });
+      this.set('media_player.living_room_tv', 'playing');
+    } else if (id === 'scene.good_morning') {
+      this.set('cover.bedroom_curtains', 'open', { current_position: 100 });
+      this.set('light.kitchen_pendants', 'on', { brightness: 255 });
+      this.set('switch.coffee_machine', 'on');
+    } else if (id === 'scene.arrive_home') {
+      this.set('light.porch', 'on');
+      this.set('light.living_room_ceiling', 'on', { brightness: 204 });
+      this.set('lock.front_door', 'unlocked');
+    }
+  }
+}

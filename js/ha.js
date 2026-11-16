@@ -1,0 +1,283 @@
+// Minimal Home Assistant WebSocket client + authentication helpers.
+// No build step and no dependencies, so it can be dropped into /config/www.
+
+const SETTINGS_KEY = 'hd.settings';
+const TOKENS_KEY = 'hd.oauth';
+const NONCE_KEY = 'hd.oauth.nonce';
+
+export function loadSettings() {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch { return {}; }
+}
+
+export function saveSettings(settings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ }
+}
+
+export function clearAuth() {
+  try { localStorage.removeItem(TOKENS_KEY); } catch { /* ignore */ }
+}
+
+export function normalizeUrl(url) {
+  return (url || location.origin).trim().replace(/\/+$/, '');
+}
+
+/**
+ * Work out how to authenticate, in this order:
+ *  1. Running inside Home Assistant (as a "Webpage" dashboard) -> reuse HA's own login.
+ *  2. A long-lived access token saved in this browser's settings.
+ *  3. The normal Home Assistant login page (OAuth), same as the HA app uses.
+ * Resolves to { hassUrl, getToken }.
+ */
+export async function resolveAuth(config) {
+  const settings = loadSettings();
+  const hassUrl = normalizeUrl(settings.hassUrl || config.hassUrl);
+
+  try {
+    if (window.parent !== window && window.parent.hassConnection) {
+      const { auth } = await window.parent.hassConnection;
+      return {
+        hassUrl: normalizeUrl(auth.data.hassUrl),
+        getToken: async () => {
+          if (auth.expired) await auth.refreshAccessToken();
+          return auth.accessToken;
+        },
+      };
+    }
+  } catch { /* cross-origin parent; fall through */ }
+
+  if (settings.token) {
+    return { hassUrl, getToken: async () => settings.token };
+  }
+
+  return oauth(hassUrl);
+}
+
+function readTokens(hassUrl) {
+  try {
+    const t = JSON.parse(localStorage.getItem(TOKENS_KEY));
+    return t && t.hassUrl === hassUrl ? t : null;
+  } catch { return null; }
+}
+
+function writeTokens(tokens) {
+  try { localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens)); } catch { /* ignore */ }
+}
+
+function redirectUri() {
+  return location.origin + location.pathname;
+}
+
+function clientId() {
+  return location.origin + '/';
+}
+
+function redirectToLogin(hassUrl) {
+  const nonce = Math.random().toString(36).slice(2);
+  try { localStorage.setItem(NONCE_KEY, nonce); } catch { /* ignore */ }
+  const state = btoa(JSON.stringify({ hassUrl, nonce }));
+  const url = `${hassUrl}/auth/authorize?response_type=code`
+    + `&client_id=${encodeURIComponent(clientId())}`
+    + `&redirect_uri=${encodeURIComponent(redirectUri())}`
+    + `&state=${encodeURIComponent(state)}`;
+  location.replace(url);
+  return new Promise(() => {}); // page is navigating away
+}
+
+async function tokenRequest(hassUrl, body) {
+  const res = await fetch(`${hassUrl}/auth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: clientId(), ...body }),
+  });
+  if (!res.ok) {
+    const err = new Error(`Token request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  const data = await res.json();
+  return {
+    hassUrl,
+    access_token: data.access_token,
+    refresh_token: data.refresh_token || body.refresh_token,
+    expires: Date.now() + data.expires_in * 1000,
+  };
+}
+
+async function oauth(hassUrl) {
+  const params = new URLSearchParams(location.search);
+  let tokens = readTokens(hassUrl);
+
+  if (params.has('code') && params.has('state')) {
+    let state = {};
+    try { state = JSON.parse(atob(params.get('state'))); } catch { /* ignore */ }
+    const expected = localStorage.getItem(NONCE_KEY);
+    history.replaceState(null, '', redirectUri());
+    if (state.nonce && state.nonce === expected) {
+      hassUrl = state.hassUrl || hassUrl;
+      tokens = await tokenRequest(hassUrl, { grant_type: 'authorization_code', code: params.get('code') });
+      writeTokens(tokens);
+    }
+  }
+
+  if (!tokens) return redirectToLogin(hassUrl);
+
+  return {
+    hassUrl,
+    getToken: async () => {
+      if (Date.now() < tokens.expires - 60_000) return tokens.access_token;
+      try {
+        tokens = await tokenRequest(hassUrl, { grant_type: 'refresh_token', refresh_token: tokens.refresh_token });
+        writeTokens(tokens);
+        return tokens.access_token;
+      } catch (err) {
+        if (err.status === 400 || err.status === 403) {
+          clearAuth();
+          return redirectToLogin(hassUrl);
+        }
+        throw err;
+      }
+    },
+  };
+}
+
+/** WebSocket connection with request/response matching and auto-reconnect. */
+export class HAConnection extends EventTarget {
+  constructor(hassUrl, getToken) {
+    super();
+    this.hassUrl = hassUrl;
+    this.getToken = getToken;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.subscriptions = new Map();
+    this.ws = null;
+    this.closedByUser = false;
+    this.retry = 0;
+  }
+
+  async connect() {
+    const token = await this.getToken();
+    const wsUrl = this.hassUrl.replace(/^http/, 'ws') + '/api/websocket';
+
+    await new Promise((resolve, reject) => {
+      const ws = new WebSocket(wsUrl);
+      let authed = false;
+      this.ws = ws;
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        switch (msg.type) {
+          case 'auth_required':
+            ws.send(JSON.stringify({ type: 'auth', access_token: token }));
+            break;
+          case 'auth_ok':
+            authed = true;
+            this.retry = 0;
+            resolve();
+            break;
+          case 'auth_invalid': {
+            const err = new Error(msg.message || 'Invalid authentication');
+            err.code = 'auth_invalid';
+            reject(err);
+            break;
+          }
+          case 'result': {
+            const p = this.pending.get(msg.id);
+            if (!p) break;
+            this.pending.delete(msg.id);
+            if (msg.success) p.resolve(msg.result);
+            else p.reject(Object.assign(new Error(msg.error?.message || 'Request failed'), msg.error));
+            break;
+          }
+          case 'event': {
+            const cb = this.subscriptions.get(msg.id);
+            if (cb) cb(msg.event);
+            break;
+          }
+          case 'pong': {
+            const p = this.pending.get(msg.id);
+            if (p) { this.pending.delete(msg.id); p.resolve(); }
+            break;
+          }
+          default:
+            break;
+        }
+      };
+
+      ws.onerror = () => { /* onclose follows */ };
+
+      ws.onclose = () => {
+        for (const p of this.pending.values()) p.reject(new Error('Connection lost'));
+        this.pending.clear();
+        this.subscriptions.clear();
+        if (!authed) {
+          reject(Object.assign(new Error('Could not connect to Home Assistant'), { code: 'connect_failed' }));
+          return;
+        }
+        this.dispatchEvent(new Event('disconnected'));
+        if (!this.closedByUser) this.scheduleReconnect();
+      };
+    });
+  }
+
+  scheduleReconnect() {
+    const delay = Math.min(30_000, 1000 * 2 ** this.retry++);
+    setTimeout(async () => {
+      try {
+        await this.connect();
+        this.dispatchEvent(new Event('reconnected'));
+      } catch {
+        this.scheduleReconnect();
+      }
+    }, delay);
+  }
+
+  get connected() {
+    return this.ws && this.ws.readyState === WebSocket.OPEN;
+  }
+
+  send(message) {
+    if (!this.connected) return Promise.reject(new Error('Not connected'));
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ ...message, id }));
+    });
+  }
+
+  async ping() {
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000));
+    await Promise.race([this.send({ type: 'ping' }), timeout]);
+  }
+
+  /** Force a fresh connection (e.g. the iPad woke up and the socket is stale). */
+  reconnectNow() {
+    if (this.ws) this.ws.close();
+  }
+
+  async subscribeEvents(eventType, callback) {
+    const id = this.nextId;
+    this.subscriptions.set(id, callback);
+    await this.send({ type: 'subscribe_events', event_type: eventType });
+  }
+
+  getStates() { return this.send({ type: 'get_states' }); }
+  getAreas() { return this.send({ type: 'config/area_registry/list' }); }
+  getDevices() { return this.send({ type: 'config/device_registry/list' }); }
+  getEntityRegistry() { return this.send({ type: 'config/entity_registry/list' }); }
+
+  callService(domain, service, data = {}) {
+    const { entity_id, ...serviceData } = data;
+    return this.send({
+      type: 'call_service',
+      domain,
+      service,
+      service_data: serviceData,
+      target: entity_id ? { entity_id } : undefined,
+    });
+  }
+
+  close() {
+    this.closedByUser = true;
+    if (this.ws) this.ws.close();
+  }
+}
