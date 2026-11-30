@@ -38,6 +38,13 @@ window.DASHBOARD_CONFIG = {
   // Keep the iPad screen on while the dashboard is open (wall-mounted iPads).
   keepScreenOn: false,
 
+  // Hide accessories Home Assistant reports as unavailable ("No Response").
+  // Also switchable on the iPad in Settings.
+  hideUnavailable: false,
+
+  // Leftover entities from removed/broken integrations are hidden; set true to show them.
+  showOrphaned: false,
+
   // Name for devices that aren't assigned to an area.
   unassignedName: 'Default Room',
 };

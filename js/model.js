@@ -366,13 +366,21 @@ export function categorySummary(id, entities) {
 
 /** Remove the room name from the front of an entity's name: "Kitchen Pendants" -> "Pendants". */
 export function shortName(e, areaName) {
-  const name = e.attributes.friendly_name || e.entity_id.split('.')[1].replace(/_/g, ' ');
-  if (!areaName) return name;
-  const lower = name.toLowerCase();
-  const prefix = areaName.toLowerCase();
-  if (lower.startsWith(prefix + ' ') && name.length > areaName.length + 1) {
-    const rest = name.slice(areaName.length + 1);
-    return rest.charAt(0).toUpperCase() + rest.slice(1);
+  let name = String(e.attributes.friendly_name || e.entity_id.split('.')[1].replace(/_/g, ' ')).trim();
+  if (areaName) {
+    // Drop the room name wherever it appears: "Radiator Thermostat Kitchen" -> "Radiator Thermostat".
+    const escaped = areaName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripped = name
+      .replace(new RegExp(`(^|[\\s\\-–:·(])${escaped}(?=$|[\\s\\-–:·)])`, 'i'), '$1')
+      .replace(/\(\s*\)/g, '')
+      .replace(/^[\s\-–:·]+|[\s\-–:·]+$/g, '')
+      .replace(/\s{2,}/g, ' ');
+    if (stripped) name = stripped;
   }
-  return name;
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Entity kept in HA's registry but no longer provided by any integration (a leftover). */
+export function isOrphaned(e) {
+  return e.state === 'unavailable' && e.attributes && e.attributes.restored === true;
 }

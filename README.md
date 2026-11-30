@@ -103,6 +103,18 @@ Tips:
   Assistant are left out.
 - Devices with no area go into "Default Room".
 
+## "No Response" on tiles
+
+That's Home Assistant saying the device is **unavailable**: the dashboard shows
+exactly what Home Assistant reports. Tap the "accessories not responding" line
+under the title (or open **•••**) to see which ones, with their entity IDs.
+Then in Home Assistant check **Settings → Devices & services** for an
+integration showing an error, or a device that's offline or out of battery.
+
+Leftover entities from integrations that were removed are hidden
+automatically. To hide every unavailable device, turn on **Hide accessories
+that aren't responding** in Settings.
+
 ## Hosting it somewhere other than Home Assistant
 
 If the dashboard is served from a different address than Home Assistant, set

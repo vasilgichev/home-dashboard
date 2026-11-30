@@ -15,6 +15,8 @@ const config = {
   extraEntities: [],
   showCameras: true,
   unassignedName: 'Default Room',
+  hideUnavailable: false,
+  showOrphaned: false,
   ...(window.DASHBOARD_CONFIG || {}),
 };
 
@@ -57,12 +59,14 @@ function cameraUrl(e) {
   return `${url(pic)}${pic.includes('?') ? '&' : '?'}_=${Date.now()}`;
 }
 
-function visible(e) {
+function visible(e, { includeUnavailable = false } = {}) {
   if (!e) return false;
   const id = e.entity_id;
   if (config.hiddenEntities.includes(id)) return false;
   if (config.extraEntities.includes(id)) return true;
   if (store.hiddenByRegistry.has(id)) return false;
+  if (!config.showOrphaned && M.isOrphaned(e)) return false;
+  if (config.hideUnavailable && !includeUnavailable && e.state === 'unavailable') return false;
   const area = areaOfEntity(id);
   if (area && config.hiddenAreas.includes(area)) return false;
   return true;
@@ -98,6 +102,9 @@ function byName(a, b) {
   return (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id);
 }
 function byDomainThenName(a, b) {
+  const ua = a.state === 'unavailable' ? 1 : 0;
+  const ub = b.state === 'unavailable' ? 1 : 0;
+  if (ua !== ub) return ua - ub; // not-responding accessories go last, like Apple Home
   const da = DOMAIN_ORDER.indexOf(M.domainOf(a.entity_id));
   const db = DOMAIN_ORDER.indexOf(M.domainOf(b.entity_id));
   return (da === -1 ? 99 : da) - (db === -1 ? 99 : db) || byName(a, b);
@@ -384,8 +391,8 @@ function render() {
       : v.id === '__none' ? config.unassignedName : areaName(v.id);
   $('#page-title').textContent = title || config.title;
   const subtitle = $('#page-subtitle');
-  subtitle.textContent = v.type === 'area' ? roomSummary(v.id) : '';
   subtitle.dataset.area = v.type === 'area' ? v.id : '';
+  paintSubtitle();
   document.title = title || config.title;
 
   renderChips($('#chips'));
@@ -497,6 +504,32 @@ function render() {
   }
 }
 
+function notResponding() {
+  return Object.values(store.states)
+    .filter((e) => e.state === 'unavailable' && visible(e, { includeUnavailable: true }) && M.isTileEntity(e));
+}
+
+/** Under the title: the room summary, or on the home screen "3 accessories not responding". */
+function paintSubtitle() {
+  const el = $('#page-subtitle');
+  const v = store.view;
+  el.classList.remove('warning');
+  el.onclick = null;
+  if (v.type === 'area') {
+    el.textContent = roomSummary(v.id);
+    return;
+  }
+  const n = v.type === 'home' && !config.hideUnavailable ? notResponding().length : 0;
+  if (n) {
+    el.innerHTML = '<i class="mdi mdi-alert-circle-outline"></i> <span></span>';
+    el.querySelector('span').textContent = `${n} ${n === 1 ? 'accessory' : 'accessories'} not responding`;
+    el.classList.add('warning');
+    el.onclick = () => openSettings();
+  } else {
+    el.textContent = '';
+  }
+}
+
 function go(view) {
   store.view = view;
   try { sessionStorage.setItem('hd.view', JSON.stringify(view)); } catch { /* ignore */ }
@@ -513,6 +546,7 @@ function queueHeaderRefresh() {
   requestAnimationFrame(() => {
     headerQueued = false;
     renderChips($('#chips'));
+    paintSubtitle();
     document.querySelectorAll('[data-area]').forEach((el) => {
       if (el.dataset.area) el.textContent = roomSummary(el.dataset.area);
     });
@@ -550,16 +584,20 @@ function openSettings() {
         <div class="setting-row">Wallpaper
           <div class="wallpapers"></div>
         </div>
+        <label class="check"><input name="hideUnavailable" type="checkbox"> Hide accessories that aren't responding</label>
         <label class="check"><input name="demo" type="checkbox"> Demo mode (fake devices, no Home Assistant needed)</label>
+        <div class="diagnostics"></div>
         <div class="settings-actions">
           <button type="button" class="secondary" data-action="logout">Sign Out</button>
           <button type="submit" class="primary">Save &amp; Reload</button>
         </div>
       </form>`;
     const form = body.querySelector('form');
+    renderDiagnostics(body.querySelector('.diagnostics'));
     form.hassUrl.value = settings.hassUrl || '';
     form.token.value = settings.token || '';
     form.demo.checked = !!settings.demo;
+    form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;
     const wp = body.querySelector('.wallpapers');
     let chosen = settings.wallpaper || config.wallpaper;
     WALLPAPERS.forEach((name) => {
@@ -580,6 +618,7 @@ function openSettings() {
         hassUrl: form.hassUrl.value.trim(),
         token: form.token.value.trim(),
         demo: form.demo.checked,
+        hideUnavailable: form.hideUnavailable.checked,
         wallpaper: chosen,
       });
       location.reload();
@@ -590,6 +629,37 @@ function openSettings() {
       location.reload();
     });
   });
+}
+
+function renderDiagnostics(el) {
+  if (!store.conn) { el.remove(); return; }
+  const all = Object.values(store.states);
+  const tiles = tileEntities();
+  const down = notResponding();
+  const orphaned = all.filter(M.isOrphaned).length;
+  const where = store.conn instanceof DemoConnection ? 'Demo mode' : `Connected to ${store.hassUrl}`;
+  el.innerHTML = `
+    <div class="diag-title">Connection</div>
+    <div class="diag-line"></div>
+    <div class="diag-line"></div>
+    <div class="diag-down"></div>`;
+  const [line1, line2] = el.querySelectorAll('.diag-line');
+  line1.textContent = `${where}${store.conn.connected ? '' : ' (offline)'}`;
+  line2.textContent = `${all.length} entities from Home Assistant · ${tiles.length} shown · ${store.areas.length} areas`
+    + (orphaned ? ` · ${orphaned} leftover${orphaned === 1 ? '' : 's'} hidden` : '');
+  if (down.length) {
+    const box = el.querySelector('.diag-down');
+    const head = h('div', 'diag-title');
+    head.textContent = 'Not responding (Home Assistant reports these as unavailable)';
+    box.appendChild(head);
+    for (const e of down) {
+      const row = h('div', 'diag-row');
+      row.innerHTML = '<span></span><code></code>';
+      row.querySelector('span').textContent = `${areaName(areaOfEntity(e.entity_id)) || config.unassignedName} · ${M.shortName(e, '')}`;
+      row.querySelector('code').textContent = e.entity_id;
+      box.appendChild(row);
+    }
+  }
 }
 
 function applyWallpaper(name) {
@@ -647,6 +717,7 @@ async function loadEverything() {
 
 async function start() {
   const settings = loadSettings();
+  if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   applyWallpaper(settings.wallpaper || config.wallpaper);
   initSheet({ state, call, name: (e) => M.shortName(e, areaName(areaOfEntity(e.entity_id))), areaName: (id) => areaName(areaOfEntity(id)), url, cameraUrl });
 
