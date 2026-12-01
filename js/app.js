@@ -14,7 +14,7 @@ const config = {
   wallpaper: 'starlight',
   photos: [],
   photoSeconds: 60,
-  faces: ['clock', 'home', 'rooms', 'cameras'],
+  faces: ['clock', 'home', 'climate', 'lights', 'security', 'cameras', 'media', 'water', 'other'],
   startFace: 'clock',
   idleSeconds: 120,
   clock24h: null,
@@ -237,7 +237,7 @@ function accessoryTile(e, { showRoom }) {
   const el = h('div', 'tile glass acc');
   el.dataset.kind = 'acc';
   el.dataset.entity = id;
-  if (showRoom) el.dataset.room = '1';
+  if (showRoom) el.dataset.room = showRoom === 'both' ? 'both' : '1';
   el.innerHTML = '<div class="t-icon"></div><div class="t-name"></div><div class="t-sub"></div>';
   bindPress(el, {
     onTap: () => {
@@ -279,6 +279,7 @@ function paintAcc(el, e) {
   const room = roomOf(e.entity_id);
   const st = M.stateText(e);
   el.querySelector('.t-sub').textContent = down ? 'No Response'
+    : el.dataset.room === 'both' ? (st ? `${room} · ${st}` : room)
     : el.dataset.room ? room : st;
 }
 
@@ -441,9 +442,123 @@ function buildPages() {
     else if (face === 'home') pages.push({ id: 'home', type: 'home', label: config.title });
     else if (face === 'rooms') rooms().forEach((r) => pages.push({ id: `room:${r.id}`, type: 'room', areaId: r.id, label: r.name }));
     else if (face === 'cameras' && cameras().length) pages.push({ id: 'cameras', type: 'cameras', label: 'Cameras' });
+    else if (CATEGORY_FACES[face] && categoryHasContent(face)) pages.push({ id: face, type: 'category', cat: face, label: CATEGORY_FACES[face].label });
   }
   if (!pages.length) pages.push({ id: 'home', type: 'home', label: config.title });
   return pages;
+}
+
+/* Faces by type of accessory (Climate, Lights, Security…) rather than by room. */
+const CATEGORY_FACES = {
+  climate: { label: 'Climate', icon: 'mdi-thermometer' },
+  lights: { label: 'Lights', icon: 'mdi-lightbulb' },
+  security: { label: 'Security', icon: 'mdi-lock' },
+  media: { label: 'Speakers & TVs', icon: 'mdi-television-speaker' },
+  water: { label: 'Water', icon: 'mdi-water' },
+  other: { label: 'Other', icon: 'mdi-dots-grid' },
+};
+const PAGE_ICONS = { clock: 'mdi-clock-outline', home: 'mdi-home', cameras: 'mdi-cctv', room: 'mdi-door-open' };
+const pageIcon = (p) => (p.type === 'category' ? CATEGORY_FACES[p.cat].icon : PAGE_ICONS[p.type]);
+
+function roomRank() {
+  const order = rooms().map((r) => r.id);
+  return (e) => {
+    const i = order.indexOf(areaOfEntity(e.entity_id) || '__none');
+    return i === -1 ? 999 : i;
+  };
+}
+
+function categoryEntities(cat) {
+  const rank = roomRank();
+  return tileEntities()
+    .filter((e) => (cat === 'other' ? M.categoryOf(e) == null : M.categoryOf(e) === cat))
+    .sort((a, b) => (a.state === 'unavailable') - (b.state === 'unavailable') || rank(a) - rank(b) || byImportance(a, b));
+}
+
+/** Rooms that have a temperature or humidity sensor, for the Climate face. */
+function climateSensorAreas() {
+  const ids = new Set();
+  allVisible().forEach((e) => {
+    if (M.domainOf(e.entity_id) === 'sensor' && ['temperature', 'humidity'].includes(e.attributes.device_class) && !Number.isNaN(parseFloat(e.state))) {
+      ids.add(areaOfEntity(e.entity_id) || '__none');
+    }
+  });
+  const order = rooms().map((r) => r.id);
+  return [...ids].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
+}
+
+function categoryHasContent(cat) {
+  return categoryEntities(cat).length > 0 || (cat === 'climate' && climateSensorAreas().length > 0);
+}
+
+function categorySummaryText(cat) {
+  if (cat === 'other') {
+    const n = categoryEntities('other').filter((e) => M.isOn(e) && e.state !== 'unavailable').length;
+    return n ? `${n} on` : 'All off';
+  }
+  const members = allVisible().filter((e) => M.categoryOf(e) === cat);
+  return M.categorySummary(cat, members).text;
+}
+
+function categoryTiles(cat) {
+  const out = [];
+  const list = categoryEntities(cat);
+  if (cat === 'climate') {
+    list.filter((e) => M.domainOf(e.entity_id) === 'climate').forEach((e) => out.push(thermostatTile(e)));
+    list.filter((e) => M.domainOf(e.entity_id) !== 'climate').forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
+    climateSensorAreas().forEach((a) => out.push(roomClimateTile(a)));
+    return out;
+  }
+  if (cat === 'lights' && list.length > 1) out.push(allOffTile());
+  list.forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
+  return out;
+}
+
+/** Temperature and humidity for one room: "21.8°  ·  46%  ·  Kitchen". */
+function roomClimateTile(areaId) {
+  const el = h('div', 'tile glass weather roomclimate');
+  el.dataset.kind = 'roomclimate';
+  el.dataset.area = areaId;
+  el.innerHTML = '<i class="mdi mdi-home-thermometer-outline w-icon"></i><div class="w-temp"></div><div class="t-name"></div><div class="t-sub"></div>';
+  paintRoomClimate(el);
+  return el;
+}
+
+function paintRoomClimate(el) {
+  const areaId = el.dataset.area;
+  const inArea = allVisible().filter((e) => M.domainOf(e.entity_id) === 'sensor' && (areaOfEntity(e.entity_id) || '__none') === areaId);
+  const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
+  const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
+  el.querySelector('.w-temp').textContent = temp ? `${bigTemp(temp.state)}°` : hum ? `${Math.round(parseFloat(hum.state))}%` : '–';
+  el.querySelector('.t-name').textContent = areaName(areaId);
+  el.querySelector('.t-sub').textContent = temp && hum ? `${Math.round(parseFloat(hum.state))}% humidity` : hum ? 'Humidity' : 'Temperature';
+}
+
+function lightsOn() {
+  return categoryEntities('lights').filter((e) => M.domainOf(e.entity_id) === 'light' && M.isOn(e) && e.state !== 'unavailable');
+}
+
+function allOffTile() {
+  const el = h('div', 'tile glass acc alloff');
+  el.dataset.kind = 'alloff';
+  el.innerHTML = '<div class="t-icon"><i class="mdi mdi-lightbulb-group-off-outline"></i></div><div class="t-name">All Off</div><div class="t-sub"></div>';
+  bindPress(el, {
+    onTap: () => {
+      const ids = lightsOn().map((e) => e.entity_id);
+      if (!ids.length) return;
+      el.classList.add('bump');
+      setTimeout(() => el.classList.remove('bump'), 220);
+      call('light', 'turn_off', { entity_id: ids });
+    },
+  });
+  paintAllOff(el);
+  return el;
+}
+
+function paintAllOff(el) {
+  const n = lightsOn().length;
+  el.querySelector('.t-sub').textContent = n ? `${n} light${n === 1 ? '' : 's'} on` : 'All lights off';
+  el.classList.toggle('dim', n === 0);
 }
 
 function primaryThermostat() {
@@ -508,6 +623,16 @@ function renderPage(page) {
   const inner = h('div', 'page-inner');
   sec.appendChild(inner);
 
+  if (page.type === 'category') {
+    const head = h('header', 'page-head');
+    head.innerHTML = '<h1></h1><div class="page-sub"></div>';
+    head.querySelector('h1').textContent = page.label;
+    const sub = head.querySelector('.page-sub');
+    sub.dataset.cat = page.cat;
+    sub.textContent = categorySummaryText(page.cat);
+    inner.appendChild(head);
+  }
+
   if (page.type === 'room') {
     const head = h('header', 'page-head');
     head.innerHTML = '<h1></h1><div class="page-sub" data-area=""></div>';
@@ -522,10 +647,13 @@ function renderPage(page) {
   inner.appendChild(grid);
 
   if (page.type === 'home') homeTiles().forEach((t) => grid.appendChild(t));
+  else if (page.type === 'category') categoryTiles(page.cat).forEach((t) => grid.appendChild(t));
   else if (page.type === 'room') {
     const room = rooms().find((r) => r.id === page.areaId);
     if (room) roomTiles(room).forEach((t) => grid.appendChild(t));
   } else if (page.type === 'cameras') {
+    const head = h('header', 'page-head', '<h1>Cameras</h1>');
+    inner.insertBefore(head, grid);
     grid.className = 'cam-grid';
     cameras().slice(0, 9).forEach((c) => grid.appendChild(cameraTile(c)));
   }
@@ -557,10 +685,9 @@ function renderDots() {
   const dots = $('#dots');
   dots.innerHTML = '';
   store.pages.forEach((p, i) => {
-    const b = h('button', 'dot');
+    const b = h('button', 'dot', `<i class="mdi ${pageIcon(p)}"></i>`);
     b.setAttribute('aria-label', p.label);
-    if (p.type === 'clock') b.classList.add('dot-clock');
-    if (p.type === 'cameras') b.classList.add('dot-cam');
+    b.title = p.label;
     b.addEventListener('click', () => goToPage(i));
     dots.appendChild(b);
   });
@@ -675,6 +802,9 @@ function queueRefresh() {
   requestAnimationFrame(() => {
     refreshQueued = false;
     document.querySelectorAll('.page-sub[data-area]').forEach((el) => { el.textContent = roomSummary(el.dataset.area); });
+    document.querySelectorAll('.page-sub[data-cat]').forEach((el) => { el.textContent = categorySummaryText(el.dataset.cat); });
+    document.querySelectorAll('[data-kind="roomclimate"]').forEach(paintRoomClimate);
+    document.querySelectorAll('[data-kind="alloff"]').forEach(paintAllOff);
   });
 }
 
@@ -696,7 +826,7 @@ function openRooms() {
     const list = h('div', 'page-list');
     store.pages.forEach((p, i) => {
       const b = h('button', `page-link${i === store.pageIndex ? ' current' : ''}`);
-      const icon = p.type === 'clock' ? 'mdi-clock-outline' : p.type === 'home' ? 'mdi-home' : p.type === 'cameras' ? 'mdi-cctv' : 'mdi-door-open';
+      const icon = pageIcon(p);
       b.innerHTML = `<i class="mdi ${icon}"></i><span></span>`;
       b.querySelector('span').textContent = p.label;
       b.addEventListener('click', () => { closeSheet(); goToPage(i); });

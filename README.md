@@ -3,7 +3,7 @@
 A Home Assistant dashboard for iPad styled after **Apple HomeView**: big
 liquid-glass tiles over abstract 3D wallpapers, a giant thermostat tile with
 ∨ ∧ arrows, an analog clock tile, a glass-digit clock face, and swipeable
-faces for your home, each room, and your cameras.
+faces for Climate, Lights, Security, Cameras and more.
 
 ![Home face](docs/screenshot.jpg)
 
@@ -63,17 +63,24 @@ The screen is a row of **faces** you swipe between, like HomeView:
 1. **Clock**: giant glass digits over the wallpaper (or your photos), with the date and weather.
 2. **Home**: the big thermostat, an analog clock, a camera, weather, scenes and
    your most-used accessories, sized to fill exactly one screen.
-3. **One face per room**, with every accessory in that room.
-4. **Cameras**: up to nine live snapshots.
+3. **Climate**: every thermostat as a big tile, plus each room's temperature and humidity.
+4. **Lights**: every light in the house, with an **All Off** tile.
+5. **Security**: locks, garage doors, door/window/motion/smoke sensors.
+6. **Cameras**: up to nine live snapshots.
+7. **Speakers & TVs**, **Water** (valves, leak sensors) and **Other** (switches,
+   blinds, everything else). Faces with nothing in them don't appear.
+
+Each tile shows the room and its state, e.g. "Kitchen · 80%". Prefer one face
+per room? Add `'rooms'` to `faces` in `config.js`.
 
 | Action | What happens |
 | --- | --- |
-| **Swipe** left/right, or tap the dots | Move between faces |
+| **Swipe** left/right, or tap the icons at the bottom | Move between faces |
 | **Tap** a tile | Turns it on/off (lights, switches, fans, blinds, media, scenes) |
 | **Long-press** a tile | Opens its full controls (brightness, colour, position, volume…) |
 | **∨ ∧** on the thermostat | Lower/raise the temperature; tap the number for full controls |
 | Tap the **clock face** | Goes to the Home face |
-| Touch the screen, then **⊞** (top right) | Jump straight to any room |
+| Touch the screen, then **⊞** (top right) | List of all faces to jump to |
 | Touch the screen, then **•••** | Settings: server address, token, wallpaper, demo mode |
 
 After two minutes without a touch it drifts back to the clock face (change
@@ -96,7 +103,7 @@ Edit `config.js`. Everything is optional:
 window.DASHBOARD_CONFIG = {
   wallpaper: 'starlight',          // starlight | silver | sage | rose | spacegray | an image URL
   photos: ['/local/photos/beach.jpg'],  // picture-frame photos behind the clock
-  faces: ['clock', 'home', 'rooms', 'cameras'],
+  faces: ['clock', 'home', 'climate', 'lights', 'security', 'cameras', 'media', 'water', 'other'],
   startFace: 'clock',              // where it returns when idle
   idleSeconds: 120,
   favorites: ['scene.good_morning', 'lock.front_door', 'light.entryway'],

@@ -204,7 +204,7 @@ export function stateText(e) {
       return 'On';
     case 'binary_sensor':
       switch (a.device_class) {
-        case 'motion': return on ? 'Motion Detected' : 'No Motion';
+        case 'motion': return on ? 'Detected' : 'Clear';
         case 'occupancy':
         case 'presence': return on ? 'Detected' : 'Not Detected';
         case 'moisture': return on ? 'Leak Detected' : 'No Leak';

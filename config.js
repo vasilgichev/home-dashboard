@@ -19,8 +19,11 @@ window.DASHBOARD_CONFIG = {
   photos: [],
   photoSeconds: 60,
 
-  // The faces you swipe between, in order: 'clock', 'home', 'rooms' (one per room), 'cameras'.
-  faces: ['clock', 'home', 'rooms', 'cameras'],
+  // The faces you swipe between, in order. Faces with nothing in them are skipped.
+  //   'clock', 'home', 'climate', 'lights', 'security', 'cameras',
+  //   'media' (Speakers & TVs), 'water', 'other' (switches, blinds, etc.),
+  //   'rooms' (adds one face per room, if you also want those)
+  faces: ['clock', 'home', 'climate', 'lights', 'security', 'cameras', 'media', 'water', 'other'],
 
   // Face to return to after no one has touched the screen for idleSeconds (0 = never).
   startFace: 'clock',

@@ -367,20 +367,16 @@ button {
   transition: opacity 0.4s;
 }
 .dot {
-  width: 20px;
-  height: 20px;
+  width: 38px;
+  height: 34px;
   display: grid;
   place-items: center;
+  border-radius: 99px;
+  font-size: 19px;
+  color: rgba(255, 255, 255, 0.6);
+  transition: background 0.2s, color 0.2s;
 }
-.dot::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.45);
-  transition: background 0.2s, transform 0.2s;
-}
-.dot.active::before { background: #fff; transform: scale(1.15); }
+.dot.active { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
 .on-clock:not(.show-chrome) #dots { opacity: 0; }
 
 #chrome {
@@ -742,3 +738,10 @@ button {
   grid-template-columns: repeat(auto-fit, var(--cell));
   justify-content: center;
 }
+
+.tile.alloff.dim { opacity: 0.6; }
+.tile.roomclimate .t-name { margin-top: 2px; }
+
+/* Face titles on light wallpapers need more contrast. */
+.light-wp .page-head h1 { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 2px 18px rgba(0, 0, 0, 0.35); }
+.light-wp .page-sub { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 12px rgba(0, 0, 0, 0.4); }
