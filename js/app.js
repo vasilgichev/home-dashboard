@@ -142,7 +142,7 @@ function groupState(id) {
   const snap = step || 0.5;
   const temperature = asked ?? (mixed ? Math.min(max ?? 99, Math.max(min ?? 0, Math.round(mean / snap) * snap)) : targets[0] ?? null);
   const modes = live.map((e) => e.attributes.hvac_modes || []);
-  const acting = (a) => live.some((e) => e.attributes.hvac_action === a);
+  const acting = (a) => live.some((e) => M.hvacAction(e) === a);
 
   return {
     entity_id: id,
@@ -152,6 +152,7 @@ function groupState(id) {
       friendly_name: groupConfig(id).name || 'Thermostats',
       temperature,
       mixed,
+      grouped: true,
       ...(mixed ? { target_temp_low: Math.min(...targets), target_temp_high: Math.max(...targets) } : {}),
       current_temperature: avg(nums(live, 'current_temperature')),
       hvac_action: acting('heating') ? 'heating' : acting('cooling') ? 'cooling' : 'idle',
@@ -174,12 +175,12 @@ function groupReadings(id) {
       name: groupConfig(id).labels?.[e.entity_id] || thermostatTitle(e),
       down,
       off: e.state === 'off',
-      heating: !down && a.hvac_action === 'heating',
-      cooling: !down && a.hvac_action === 'cooling',
+      heating: !down && M.hvacAction(e) === 'heating',
+      cooling: !down && M.hvacAction(e) === 'cooling',
       temp: down || a.current_temperature == null ? '–' : `${oneDecimal(a.current_temperature)}°`,
       humidity: hum != null ? `${hum}%` : '',
       target: down ? 'No Response' : e.state === 'off' ? 'Off' : a.temperature != null ? `Set to ${M.formatTemp(a.temperature)}` : '',
-      color: runningColor({ heating: !down && a.hvac_action === 'heating', cooling: !down && a.hvac_action === 'cooling' }),
+      color: runningColor({ heating: !down && M.hvacAction(e) === 'heating', cooling: !down && M.hvacAction(e) === 'cooling' }),
     };
   });
 }
@@ -482,8 +483,8 @@ function paintThermo(el, e) {
   if (el._pending != null && (Date.now() - el._pendingAt > 5000 || a.temperature === el._pending)) el._pending = null;
   const target = el._pending ?? a.temperature;
   const cur = a.current_temperature;
-  const heating = !down && a.hvac_action === 'heating';
-  const cooling = !down && a.hvac_action === 'cooling';
+  const heating = !down && M.hvacAction(e) === 'heating';
+  const cooling = !down && M.hvacAction(e) === 'cooling';
 
   el.classList.toggle('unavailable', down);
   el.classList.toggle('off', off);

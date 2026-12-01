@@ -192,8 +192,8 @@ export function stateText(e) {
       if (s === 'off') return 'Off';
       const target = a.temperature != null && !a.mixed ? fmtTemp(a.temperature)
         : a.target_temp_low != null ? `${fmtTemp(a.target_temp_low)}–${fmtTemp(a.target_temp_high)}` : '';
-      if (a.hvac_action === 'heating') return `Heating to ${target}`;
-      if (a.hvac_action === 'cooling') return `Cooling to ${target}`;
+      if (hvacAction(e) === 'heating') return `Heating to ${target}`;
+      if (hvacAction(e) === 'cooling') return `Cooling to ${target}`;
       return `${hvacLabel(s)} ${target}`.trim();
     }
     case 'water_heater': return s === 'off' ? 'Off' : `${titleCase(s)} ${fmtTemp(a.temperature)}`;
@@ -223,6 +223,23 @@ export function stateText(e) {
   }
 }
 
+/**
+ * What a thermostat is doing: 'heating', 'cooling' or whatever it reports.
+ * Many don't report it, or say "idle" while heating, so like Apple Home: on heat and
+ * clearly below the target counts as heating.
+ */
+const HEAT_MARGIN = 0.3;
+export function hvacAction(e) {
+  const a = e.attributes || {};
+  if (a.grouped || a.hvac_action === 'heating' || a.hvac_action === 'cooling') return a.hvac_action;
+  if (e.state !== 'heat' && e.state !== 'cool') return a.hvac_action;
+  if (a.temperature == null || a.current_temperature == null) return a.hvac_action;
+  const below = Math.round((a.temperature - a.current_temperature) * 100) / 100;
+  if (e.state === 'heat' && below >= HEAT_MARGIN) return 'heating';
+  if (e.state === 'cool' && below <= -HEAT_MARGIN) return 'cooling';
+  return a.hvac_action;
+}
+
 export function accentColor(e) {
   const a = e.attributes || {};
   switch (domainOf(e.entity_id)) {
@@ -234,7 +251,7 @@ export function accentColor(e) {
     case 'fan': return COLORS.fan;
     case 'cover': return COLORS.cover;
     case 'lock': return isOn(e) ? COLORS.lockOpen : COLORS.lock;
-    case 'climate': return hvacColor(e.state, a.hvac_action);
+    case 'climate': return hvacColor(e.state, hvacAction(e));
     case 'water_heater': return COLORS.heat;
     case 'media_player': return COLORS.media;
     case 'binary_sensor': return COLORS.alert;

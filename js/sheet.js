@@ -313,7 +313,7 @@ function climateControls(body, e) {
   const paintDial = (s) => {
     const off = s.state === 'off' || target == null;
     wrap.classList.toggle('off', off);
-    wrap.style.setProperty('--accent', M.hvacColor(s.state, s.attributes.hvac_action));
+    wrap.style.setProperty('--accent', M.hvacColor(s.state, M.hvacAction(s)));
     const t = target ?? min;
     const deg = START + ((Math.min(max, Math.max(min, t)) - min) / (max - min)) * SWEEP;
     valuePath.setAttribute('d', deg > START + 0.5 ? arc(START, deg) : '');
@@ -321,8 +321,8 @@ function climateControls(body, e) {
     thumb.setAttribute('cx', x);
     thumb.setAttribute('cy', y);
     wrap.querySelector('.dial-mode').textContent = s.state === 'off' ? 'Off'
-      : s.attributes.hvac_action === 'heating' ? 'Heating'
-        : s.attributes.hvac_action === 'cooling' ? 'Cooling' : M.hvacLabel(s.state);
+      : M.hvacAction(s) === 'heating' ? 'Heating'
+        : M.hvacAction(s) === 'cooling' ? 'Cooling' : M.hvacLabel(s.state);
     wrap.querySelector('.dial-target').textContent = target == null || (s.attributes.mixed && target === s.attributes.temperature)
       ? (s.attributes.target_temp_low != null ? `${M.formatTemp(s.attributes.target_temp_low)}–${M.formatTemp(s.attributes.target_temp_high)}` : '–')
       : M.formatTemp(target);
