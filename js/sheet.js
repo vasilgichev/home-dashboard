@@ -288,21 +288,14 @@ function climateControls(body, e) {
   const wrap = h('div', 'dial-wrap');
   wrap.innerHTML = `
     <svg class="dial" viewBox="0 0 300 300">
-      <defs>
-        <linearGradient id="dial-grad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#2E9BFF"/><stop offset="0.3" stop-color="#3CCFC0"/>
-          <stop offset="0.55" stop-color="#FFD60A"/><stop offset="0.8" stop-color="#FF9500"/><stop offset="1" stop-color="#FF453A"/>
-        </linearGradient>
-      </defs>
-      <path class="dial-track" stroke="url(#dial-grad)" d="${arc(START, START + SWEEP)}"/>
-      <path class="dial-value" stroke="url(#dial-grad)" d=""/>
-      <g class="dial-now"><circle r="9"/><text text-anchor="middle" dominant-baseline="central"></text></g>
+      <path class="dial-track" d="${arc(START, START + SWEEP)}"/>
+      <path class="dial-value" d=""/>
       <circle class="dial-thumb" r="15"/>
     </svg>
     <div class="dial-center">
       <div class="dial-mode"></div>
       <div class="dial-target"></div>
-      <div class="dial-current"><span class="now-temp"></span><span class="now-hum"></span></div>
+      <div class="dial-current"></div>
     </div>
     <button class="dial-step minus" aria-label="Lower"><i class="mdi mdi-minus"></i></button>
     <button class="dial-step plus" aria-label="Raise"><i class="mdi mdi-plus"></i></button>`;
@@ -332,28 +325,8 @@ function climateControls(body, e) {
     wrap.querySelector('.dial-target').textContent = target == null
       ? (s.attributes.target_temp_low != null ? `${M.formatTemp(s.attributes.target_temp_low)}–${M.formatTemp(s.attributes.target_temp_high)}` : '–')
       : M.formatTemp(target);
-    // Current temperature: a marker on the ring plus a bold "Now 23.2° · 46%" pill.
-    const cur = s.attributes.current_temperature;
-    const hum = ctx.humidity ? ctx.humidity(s) : s.attributes.current_humidity;
-    const nowMark = wrap.querySelector('.dial-now');
-    if (cur != null && !Number.isNaN(Number(cur))) {
-      const cdeg = START + ((Math.min(max, Math.max(min, Number(cur))) - min) / (max - min)) * SWEEP;
-      const [cx, cy] = polar(cdeg);
-      nowMark.querySelector('circle').setAttribute('cx', cx);
-      nowMark.querySelector('circle').setAttribute('cy', cy);
-      const lr = R - 36;
-      const lx = C + lr * Math.cos((cdeg * Math.PI) / 180);
-      const ly = C + lr * Math.sin((cdeg * Math.PI) / 180);
-      const label = nowMark.querySelector('text');
-      label.setAttribute('x', lx);
-      label.setAttribute('y', ly);
-      label.textContent = M.formatTemp(cur);
-      nowMark.style.display = '';
-    } else {
-      nowMark.style.display = 'none';
-    }
-    wrap.querySelector('.now-temp').innerHTML = cur != null ? `<i class="mdi mdi-thermometer"></i>Now ${M.formatTemp(cur)}` : '';
-    wrap.querySelector('.now-hum').innerHTML = hum != null ? `<i class="mdi mdi-water-percent"></i>${hum}%` : '';
+    wrap.querySelector('.dial-current').textContent = s.attributes.current_temperature != null
+      ? `Currently ${M.formatTemp(s.attributes.current_temperature)}${s.attributes.current_humidity != null ? ` · ${s.attributes.current_humidity}%` : ''}` : '';
   };
 
   const setTarget = (t, commit) => {
@@ -393,7 +366,6 @@ function climateControls(body, e) {
     icon: { off: 'mdi-power', heat: 'mdi-fire', cool: 'mdi-snowflake', heat_cool: 'mdi-sun-snowflake-variant', auto: 'mdi-thermostat-auto', dry: 'mdi-water-percent', fan_only: 'mdi-fan' }[m],
   }));
   const seg = segmented(modes, e.state, (m) => ctx.call('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: m }));
-  seg.el.classList.add('hvac');
   if (modes.length) body.appendChild(seg.el);
 
   paintDial(e);
@@ -508,7 +480,7 @@ export function openSheet(entityId) {
     case 'fan': result = M.fanSupportsSpeed(e) ? fanControls(parts.body, e) : toggleControls(parts.body, e); break;
     case 'cover': result = coverControls(parts.body, e); break;
     case 'lock': result = lockControls(parts.body, e); break;
-    case 'climate': parts.sheet.classList.add('climate'); result = climateControls(parts.body, e); break;
+    case 'climate': result = climateControls(parts.body, e); break;
     case 'media_player': result = mediaControls(parts.body, e); break;
     case 'camera': result = cameraControls(parts.body, e, parts); break;
     case 'binary_sensor':

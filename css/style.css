@@ -603,32 +603,15 @@ button {
 
 .dial-wrap { position: relative; width: min(320px, 100%); aspect-ratio: 1; margin: 0 auto; }
 .dial { width: 100%; height: 100%; touch-action: none; overflow: visible; }
-.dial-track { fill: none; stroke-width: 22; stroke-linecap: round; opacity: 0.3; }
-.dial-value { fill: none; stroke-width: 22; stroke-linecap: round; filter: drop-shadow(0 0 8px rgba(255, 149, 0, 0.35)); }
+.dial-track { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-width: 22; stroke-linecap: round; }
+.dial-value { fill: none; stroke: var(--accent); stroke-width: 22; stroke-linecap: round; transition: stroke 0.3s; }
 .dial-thumb { fill: #fff; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); }
 .off .dial-value { stroke: rgba(255, 255, 255, 0.35); }
 .dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .dial-mode { font-size: 15px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
 .off .dial-mode { color: var(--text-2); }
 .dial-target { font-size: 72px; font-weight: 500; letter-spacing: -0.04em; line-height: 1.05; }
-.dial-current { display: flex; gap: 6px; margin-top: 8px; }
-.dial-current span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 5px 11px 5px 8px;
-  border-radius: 99px;
-  font-size: 17px;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.22);
-}
-.dial-current span:empty { display: none; }
-.dial-current i { font-size: 18px; }
-.now-hum i { color: #64D2FF; }
-.now-temp i { color: #FFD60A; }
-.dial-now circle { fill: rgba(0, 0, 0, 0.35); stroke: #fff; stroke-width: 3; }
-.dial-now text { fill: #fff; font-size: 15px; font-weight: 700; font-family: var(--font); paint-order: stroke; stroke: rgba(0, 0, 0, 0.25); stroke-width: 3px; }
+.dial-current { font-size: 14px; color: var(--text-2); }
 .dial-step {
   position: absolute;
   bottom: 6px;
@@ -765,52 +748,64 @@ button {
 
 /* Compact one-square thermostat (Climate face): room, temperature, ∨ reading ∧. */
 .tile.thermo.compact { padding: calc(var(--cell) * 0.08) calc(var(--cell) * 0.05) calc(var(--cell) * 0.06); }
-.thermo.compact .th-title { text-align: center; -webkit-line-clamp: 1; padding: 0 6px; }
 .thermo.compact .th-temp { font-size: calc(var(--cell) * 0.4); }
 .thermo.compact .th-row { gap: 0; }
 .thermo.compact .th-btn { width: calc(var(--cell) * 0.24); height: calc(var(--cell) * 0.24); font-size: calc(var(--cell) * 0.17); flex: none; }
 .thermo.compact .t-sub { margin-top: 0; }
-/* A small coloured dot before the name while heating or cooling. */
-.thermo.active .t-name::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin: 0 6px 2px 0;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
-  vertical-align: middle;
-}
 .thermo.compact .t-sub { font-size: clamp(12px, calc(var(--cell) * 0.08), 15px); padding: 0 2px; }
-
-/* Colour: thermostat card glows with the mode colour (orange heating, blue cooling). */
-.sheet.climate {
-  background:
-    radial-gradient(110% 70% at 50% 38%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 72%),
-    linear-gradient(150deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08) 45%, rgba(255, 255, 255, 0.12));
-}
-.sheet.climate .sheet-badge { background: var(--accent); color: #fff; }
-.segmented.hvac button.selected:not([data-value="off"]) { background: var(--accent); color: #fff; text-shadow: none; }
-
-/* Thermostat tiles: warm tint while heating, cool tint while cooling. */
-.tile.thermo.active {
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent) 18%, transparent) 70%),
-    rgba(255, 255, 255, 0.08);
-}
-
-/* Mode label as a coloured pill so it reads on the warm glow. */
-.sheet.climate .dial-mode {
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  text-shadow: none;
-}
-.sheet.climate .off .dial-mode { background: rgba(255, 255, 255, 0.2); }
-.tile.thermo.active .t-name::before { background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.8); }
 
 .settings select { -webkit-appearance: none; appearance: none; }
 .settings select option { color: #1c1c1e; }
+
+/* ---------- Thermostat tiles (redesigned): colour by temperature, current temp big ---------- */
+.tile.thermo { display: flex; flex-direction: column; }
+.th-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.th-top .t-name { min-width: 0; -webkit-line-clamp: 1; text-align: left; }
+.th-hum { flex: none; display: inline-flex; align-items: center; font-size: clamp(12px, calc(var(--cell) * 0.08), 16px); font-weight: 600; }
+.th-hum:empty { display: none; }
+.th-hum i { font-size: 1.15em; color: #8fdcff; }
+.tile.thermo .th-temp { font-weight: 600; letter-spacing: -0.035em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
+.tile.thermo.compact .th-temp { font-size: calc(var(--cell) * 0.33); }
+.tile.thermo.span2 .th-temp { font-size: calc(var(--cell) * 0.62); }
+.tile.thermo.span2 .th-top .t-name { font-size: clamp(16px, calc(var(--cell) * 0.12), 22px); }
+.tile.thermo.span2 .th-hum { font-size: clamp(14px, calc(var(--cell) * 0.1), 19px); }
+.th-row { justify-content: space-between; }
+.th-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: clamp(13px, calc(var(--cell) * 0.085), 17px);
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.2);
+  text-shadow: none;
+}
+.th-target .set { font-weight: 500; opacity: 0.85; margin-right: 2px; }
+.th-target i { font-size: 1.1em; }
+.tile.thermo.span2 .th-target { padding: 6px 14px; font-size: clamp(15px, calc(var(--cell) * 0.1), 19px); }
+.thermo.compact .th-target { padding: 4px 8px; }
+.thermo.heating .th-target { background: #FF9500; color: #fff; box-shadow: 0 2px 10px rgba(255, 149, 0, 0.5); }
+.thermo.cooling .th-target { background: #0A84FF; color: #fff; box-shadow: 0 2px 10px rgba(10, 132, 255, 0.5); }
+.thermo.pending .th-target { background: #fff; color: #1c1c1e; }
+.thermo.off .th-temp, .thermo.unavailable .th-temp { color: var(--text-2); }
+
+/* Tint: the room's temperature colour, strongest at the top. */
+.tile.tinted {
+  background:
+    linear-gradient(165deg, color-mix(in srgb, var(--temp) 72%, transparent) 0%, color-mix(in srgb, var(--temp) 38%, transparent) 100%),
+    rgba(0, 0, 0, 0.06);
+}
+.light-wp .tile.tinted { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.tile.weather.tinted .w-icon { color: #fff; }
+
+/* Small tile: room name centred on top, humidity under the big temperature. */
+.thermo.compact .th-top { justify-content: center; }
+.thermo.compact .th-top .t-name { text-align: center; }
+.thermo.compact .th-temp { flex: none; margin-top: calc(var(--cell) * 0.06); }
+.thermo.compact > .th-hum { align-self: center; margin: 0 0 auto; opacity: 0.95; }
+.thermo.compact > .th-hum { margin: 0; }
+.thermo.compact .th-row { margin-top: auto; }

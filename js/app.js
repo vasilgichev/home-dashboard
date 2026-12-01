@@ -283,18 +283,48 @@ function paintAcc(el, e) {
     : el.dataset.room ? room : st;
 }
 
-/** Big 2×2 thermostat tile: huge target temperature with ∨ ∧ below. */
+/* Colour scale for room temperatures: blue (cold) → teal → yellow (comfortable) → orange → red (hot). */
+const TEMP_STOPS = [[14, [46, 155, 255]], [18, [60, 207, 192]], [21, [255, 204, 0]], [24, [255, 149, 0]], [27, [255, 69, 58]]];
+function tempColor(t) {
+  let c = Number(t);
+  if (Number.isNaN(c)) return null;
+  if (c > 45) c = ((c - 32) * 5) / 9; // °F
+  if (c <= TEMP_STOPS[0][0]) return `rgb(${TEMP_STOPS[0][1].join(',')})`;
+  for (let i = 1; i < TEMP_STOPS.length; i++) {
+    const [t1, c1] = TEMP_STOPS[i];
+    const [t0, c0] = TEMP_STOPS[i - 1];
+    if (c <= t1) {
+      const f = (c - t0) / (t1 - t0);
+      return `rgb(${c0.map((v, k) => Math.round(v + (c1[k] - v) * f)).join(',')})`;
+    }
+  }
+  return `rgb(${TEMP_STOPS[TEMP_STOPS.length - 1][1].join(',')})`;
+}
+
+const oneDecimal = (t) => {
+  const v = Math.round(Number(t) * 10) / 10;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+};
+
+/**
+ * Thermostat tile, tinted by the room's temperature.
+ *   Room                 💧 23%
+ *          21.4°            ← current temperature, big
+ *   ∨     [ Set 20° ]     ∧  ← target; orange with a flame while heating
+ * Compact = one square (Climate face); otherwise 2×2 (Home face).
+ */
 function thermostatTile(e, { compact = false } = {}) {
   const id = e.entity_id;
   const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}`);
   el.dataset.kind = 'thermo';
   el.dataset.entity = id;
   if (compact) el.dataset.compact = '1';
-  el.innerHTML = `${compact ? '<div class="t-name th-title"></div>' : ''}
-    <div class="th-temp"></div>
+  el.innerHTML = `
+    <div class="th-top"><div class="t-name"></div>${compact ? '' : '<div class="th-hum"></div>'}</div>
+    <div class="th-temp"></div>${compact ? '<div class="th-hum"></div>' : ''}
     <div class="th-row">
       <button class="th-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-chevron-down"></i></button>
-      <div class="th-label">${compact ? '' : '<div class="t-name"></div>'}<div class="t-sub"></div></div>
+      <div class="th-target"></div>
       <button class="th-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button>
     </div>`;
   let sendTimer = null;
@@ -325,29 +355,37 @@ function paintThermo(el, e) {
   const off = e.state === 'off';
   if (el._pending != null && (Date.now() - el._pendingAt > 5000 || a.temperature === el._pending)) el._pending = null;
   const target = el._pending ?? a.temperature;
+  const cur = a.current_temperature;
+  const heating = !down && a.hvac_action === 'heating';
+  const cooling = !down && a.hvac_action === 'cooling';
+
   el.classList.toggle('unavailable', down);
   el.classList.toggle('off', off);
-  el.style.setProperty('--accent', M.hvacColor(e.state, a.hvac_action));
-  el.querySelector('.th-temp').textContent = down ? '–' : off || target == null ? bigTemp(a.current_temperature) : bigTemp(target);
-  el.classList.toggle('active', !down && (a.hvac_action === 'heating' || a.hvac_action === 'cooling'));
+  el.classList.toggle('heating', heating);
+  el.classList.toggle('cooling', cooling);
+  el.classList.toggle('pending', el._pending != null);
+  const color = !down && !off && cur != null ? tempColor(cur) : null;
+  el.classList.toggle('tinted', !!color);
+  if (color) el.style.setProperty('--temp', color);
+
   const room = areaOfEntity(e.entity_id) ? roomOf(e.entity_id) : '';
-  const name = M.shortName(e, room) || 'Thermostat';
-  // Current temperature and humidity, e.g. "21° · 23%".
+  // Thermostats often share one name ("UFH Thermostat"), so the room is the title.
+  el.querySelector('.t-name').textContent = room || M.shortName(e, room) || 'Thermostat';
   const hum = humidityFor(e);
-  const cur = a.current_temperature == null ? null
-    : el.dataset.compact ? `${Math.round(Number(a.current_temperature))}°` : `${bigTemp(a.current_temperature)}°`;
-  const reading = [cur, hum != null ? `${hum}%` : null]
-    .filter(Boolean).join(' · ');
-  let sub;
-  if (el.dataset.compact) {
-    // Small tile: the room is the title (thermostats often share one name).
-    el.querySelector('.t-name').textContent = room || name;
-    sub = down ? 'No Response' : off ? 'Off' : reading;
-  } else {
-    el.querySelector('.t-name').textContent = name;
-    sub = down ? 'No Response' : [room, off ? 'Off' : reading].filter(Boolean).join(' · ');
+  el.querySelector('.th-hum').innerHTML = hum != null && !down ? `<i class="mdi mdi-water-percent"></i>${hum}%` : '';
+  el.querySelector('.th-temp').textContent = down ? '–' : cur != null ? `${oneDecimal(cur)}°` : `${bigTemp(target)}°`;
+
+  const pill = el.querySelector('.th-target');
+  if (down) pill.textContent = 'No Response';
+  else if (off) pill.innerHTML = '<i class="mdi mdi-power"></i>Off';
+  else if (target == null) pill.textContent = M.hvacLabel(e.state);
+  else {
+    const icon = heating ? 'mdi-fire' : cooling ? 'mdi-snowflake' : '';
+    const label = el.dataset.compact ? `${bigTemp(target)}°`
+      : heating ? `Heating to ${bigTemp(target)}°` : cooling ? `Cooling to ${bigTemp(target)}°` : `Set to ${bigTemp(target)}°`;
+    pill.innerHTML = `${icon ? `<i class="mdi ${icon}"></i>` : '<span class="set">Set</span>'}${label}`;
+    if (!el.dataset.compact && !icon) pill.innerHTML = label;
   }
-  el.querySelector('.t-sub').textContent = sub;
   el.querySelectorAll('.th-btn').forEach((b) => { b.disabled = down || off; });
 }
 
@@ -553,6 +591,9 @@ function paintRoomClimate(el) {
   const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
   el.querySelector('.w-temp').textContent = temp ? `${bigTemp(temp.state)}°` : hum ? `${Math.round(parseFloat(hum.state))}%` : '–';
+  const color = temp ? tempColor(temp.state) : null;
+  el.classList.toggle('tinted', !!color);
+  if (color) el.style.setProperty('--temp', color);
   el.querySelector('.t-name').textContent = areaName(areaId);
   el.querySelector('.t-sub').textContent = temp && hum ? `${Math.round(parseFloat(hum.state))}% humidity` : hum ? 'Humidity' : 'Temperature';
 }
