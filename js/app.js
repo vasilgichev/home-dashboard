@@ -349,6 +349,14 @@ function thermostatTile(e, { compact = false } = {}) {
   return el;
 }
 
+/** The room, since thermostats often share one name ("UFH Thermostat"). Rooms with several use each one's own name. */
+function thermostatTitle(e) {
+  const area = areaOfEntity(e.entity_id);
+  const shared = area && Object.values(store.states).filter((x) => M.domainOf(x.entity_id) === 'climate'
+    && areaOfEntity(x.entity_id) === area && visible(x)).length > 1;
+  return area && !shared ? roomOf(e.entity_id) : M.shortName(e, '') || 'Thermostat';
+}
+
 function paintThermo(el, e) {
   if (!e) return;
   const a = e.attributes;
@@ -371,9 +379,7 @@ function paintThermo(el, e) {
   el.classList.toggle('tinted', !!color);
   if (color) el.style.setProperty('--temp', color);
 
-  const room = areaOfEntity(e.entity_id) ? roomOf(e.entity_id) : '';
-  // Thermostats often share one name ("UFH Thermostat"), so the room is the title.
-  el.querySelector('.t-name').textContent = room || M.shortName(e, room) || 'Thermostat';
+  el.querySelector('.t-name').textContent = thermostatTitle(e);
   el.querySelector('.th-mode').className = `mdi th-mode ${cooling ? 'mdi-snowflake' : 'mdi-fire'}`;
   // Big number: the temperature you've asked for (as before).
   el.querySelector('.th-temp').textContent = down ? '–' : target != null && !off ? bigTemp(target) : off ? 'Off' : bigTemp(cur);
