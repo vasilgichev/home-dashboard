@@ -749,7 +749,7 @@ button {
 .settings select { -webkit-appearance: none; appearance: none; }
 .settings select option { color: #1c1c1e; }
 
-/* ---------- Thermostat tiles: glass like before, a soft temperature tint ----------
+/* ---------- Thermostat tiles: plain glass, orange while heating ----------
    Room (flame while heating) · big target · ∨ [ current temp · humidity ] ∧        */
 .tile.thermo { display: flex; flex-direction: column; }
 .th-top { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
@@ -765,7 +765,7 @@ button {
 .thermo.compact .th-btn { width: calc(var(--cell) * 0.2); height: calc(var(--cell) * 0.24); font-size: calc(var(--cell) * 0.16); flex: none; }
 .thermo.pending .th-temp { text-shadow: 0 0 18px rgba(255, 255, 255, 0.6); }
 
-/* Current reading: a solid little pill so it's easy to spot, coloured by temperature. */
+/* Current reading: a solid little pill so it's easy to spot, orange while heating. */
 .th-now {
   display: inline-flex;
   align-items: baseline;
@@ -788,10 +788,10 @@ button {
 .thermo.span2 .th-now span { font-size: clamp(14px, calc(var(--cell) * 0.095), 19px); }
 .thermo.off .th-now, .thermo.unavailable .th-now { background: rgba(0, 0, 0, 0.15); }
 
-/* A soft wash of the temperature colour over the usual glass. */
+/* A soft wash of colour over the usual glass while it's running. */
 .tile.tinted {
   background:
-    linear-gradient(165deg, color-mix(in srgb, var(--temp) 24%, transparent) 0%, color-mix(in srgb, var(--temp) 6%, transparent) 75%),
+    linear-gradient(165deg, color-mix(in srgb, var(--temp) 42%, transparent) 0%, color-mix(in srgb, var(--temp) 16%, transparent) 85%),
     linear-gradient(150deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 42%, rgba(255, 255, 255, 0.12) 100%);
 }
 
@@ -873,7 +873,8 @@ button {
 }
 .th-part.thermo.compact { padding: calc(var(--cell) * 0.04) calc(var(--cell) * 0.03); }
 .th-part + .th-part { border-top: 1px solid rgba(255, 255, 255, 0.28); }
-.th-part.tinted { background: linear-gradient(165deg, color-mix(in srgb, var(--temp) 24%, transparent), color-mix(in srgb, var(--temp) 6%, transparent)); }
+.th-part.tinted { background: linear-gradient(165deg, color-mix(in srgb, var(--temp) 42%, transparent), color-mix(in srgb, var(--temp) 16%, transparent)); }
+.thermo.tinted.heating .th-mode, .thermo.tinted.cooling .th-mode { color: #fff; }
 .th-part .th-row { display: contents; }
 .th-part .th-top { grid-area: name; max-width: 100%; padding: 0 8px; }
 .th-part .th-top .t-name { font-size: clamp(10px, calc(var(--cell) * 0.075), 15px); }

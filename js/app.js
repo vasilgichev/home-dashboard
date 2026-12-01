@@ -179,7 +179,7 @@ function groupReadings(id) {
       temp: down || a.current_temperature == null ? '–' : `${oneDecimal(a.current_temperature)}°`,
       humidity: hum != null ? `${hum}%` : '',
       target: down ? 'No Response' : e.state === 'off' ? 'Off' : a.temperature != null ? `Set to ${M.formatTemp(a.temperature)}` : '',
-      color: down || a.current_temperature == null ? null : tempColor(a.current_temperature, (a.max_temp ?? 0) > 50),
+      color: runningColor({ heating: !down && a.hvac_action === 'heating', cooling: !down && a.hvac_action === 'cooling' }),
     };
   });
 }
@@ -398,23 +398,8 @@ function paintAcc(el, e) {
     : el.dataset.room ? room : st;
 }
 
-/* Colour scale for room temperatures: blue (cold) → teal → yellow (comfortable) → orange → red (hot). */
-const TEMP_STOPS = [[14, [46, 155, 255]], [18, [60, 207, 192]], [21, [255, 204, 0]], [24, [255, 149, 0]], [27, [255, 69, 58]]];
-function tempColor(t, fahrenheit = false) {
-  let c = Number(t);
-  if (Number.isNaN(c)) return null;
-  if (fahrenheit) c = ((c - 32) * 5) / 9;
-  if (c <= TEMP_STOPS[0][0]) return `rgb(${TEMP_STOPS[0][1].join(',')})`;
-  for (let i = 1; i < TEMP_STOPS.length; i++) {
-    const [t1, c1] = TEMP_STOPS[i];
-    const [t0, c0] = TEMP_STOPS[i - 1];
-    if (c <= t1) {
-      const f = (c - t0) / (t1 - t0);
-      return `rgb(${c0.map((v, k) => Math.round(v + (c1[k] - v) * f)).join(',')})`;
-    }
-  }
-  return `rgb(${TEMP_STOPS[TEMP_STOPS.length - 1][1].join(',')})`;
-}
+/** Tiles are plain glass; colour only means "running right now" (orange heating, blue cooling). */
+const runningColor = ({ heating, cooling }) => (heating ? '#FF9F0A' : cooling ? '#64D2FF' : null);
 
 const oneDecimal = (t) => {
   const v = Math.round(Number(t) * 10) / 10;
@@ -422,7 +407,7 @@ const oneDecimal = (t) => {
 };
 
 /**
- * Thermostat tile: the usual glass with a soft tint from the room's temperature.
+ * Thermostat tile: the usual glass, tinted orange while it is heating.
  *            🔥 Room            ← flame while heating
  *              20               ← target temperature, big
  *   ∨   [ 21.4°  23% ]   ∧      ← current temperature + humidity
@@ -505,9 +490,7 @@ function paintThermo(el, e) {
   el.classList.toggle('heating', heating);
   el.classList.toggle('cooling', cooling);
   el.classList.toggle('pending', el._pending != null);
-  // Thermostats don't state their unit; a Fahrenheit one has a max setpoint well above 50.
-  const fahrenheit = (a.max_temp ?? 0) > 50;
-  const color = !down && !off && cur != null ? tempColor(cur, fahrenheit) : null;
+  const color = off ? null : runningColor({ heating, cooling });
   el.classList.toggle('tinted', !!color);
   if (color) el.style.setProperty('--temp', color);
 
@@ -777,9 +760,6 @@ function paintRoomClimate(el) {
   const big = el.querySelector('.th-temp');
   big.textContent = temp ? oneDecimal(temp.state).replace('-', '−') : humidity || '–';
   big.classList.toggle('long', big.textContent.length > 4);
-  const color = temp ? tempColor(temp.state, temp.attributes.unit_of_measurement === '°F') : null;
-  el.classList.toggle('tinted', !!color);
-  if (color) el.style.setProperty('--temp', color);
   el.querySelector('.t-name').textContent = config.sensorLabels[areaId] || areaName(areaId);
   el.querySelector('.th-now b').textContent = temp && hum ? humidity : hum ? 'Humidity' : 'Temperature';
 }
