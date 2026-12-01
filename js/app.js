@@ -284,16 +284,17 @@ function paintAcc(el, e) {
 }
 
 /** Big 2×2 thermostat tile: huge target temperature with ∨ ∧ below. */
-function thermostatTile(e) {
+function thermostatTile(e, { compact = false } = {}) {
   const id = e.entity_id;
-  const el = h('div', 'tile glass thermo span2');
+  const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}`);
   el.dataset.kind = 'thermo';
   el.dataset.entity = id;
-  el.innerHTML = `
+  if (compact) el.dataset.compact = '1';
+  el.innerHTML = `${compact ? '<div class="t-name th-title"></div>' : ''}
     <div class="th-temp"></div>
     <div class="th-row">
       <button class="th-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-chevron-down"></i></button>
-      <div class="th-label"><div class="t-name"></div><div class="t-sub"></div></div>
+      <div class="th-label">${compact ? '' : '<div class="t-name"></div>'}<div class="t-sub"></div></div>
       <button class="th-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button>
     </div>`;
   let sendTimer = null;
@@ -328,16 +329,36 @@ function paintThermo(el, e) {
   el.classList.toggle('off', off);
   el.style.setProperty('--accent', M.hvacColor(e.state, a.hvac_action));
   el.querySelector('.th-temp').textContent = down ? '–' : off || target == null ? bigTemp(a.current_temperature) : bigTemp(target);
-  el.querySelector('.t-name').textContent = M.shortName(e, roomOf(e.entity_id)) || 'Thermostat';
-  const room = roomOf(e.entity_id);
+  el.classList.toggle('active', !down && (a.hvac_action === 'heating' || a.hvac_action === 'cooling'));
+  const room = areaOfEntity(e.entity_id) ? roomOf(e.entity_id) : '';
+  const name = M.shortName(e, room) || 'Thermostat';
+  // Current temperature and humidity, e.g. "21° · 23%".
+  const hum = humidityFor(e);
+  const cur = a.current_temperature == null ? null
+    : el.dataset.compact ? `${Math.round(Number(a.current_temperature))}°` : `${bigTemp(a.current_temperature)}°`;
+  const reading = [cur, hum != null ? `${hum}%` : null]
+    .filter(Boolean).join(' · ');
   let sub;
-  if (down) sub = 'No Response';
-  else if (off) sub = `${room} · Off`;
-  else if (a.hvac_action === 'heating') sub = `${room} · Heating`;
-  else if (a.hvac_action === 'cooling') sub = `${room} · Cooling`;
-  else sub = a.current_temperature != null ? `${room} · ${bigTemp(a.current_temperature)}°` : room;
+  if (el.dataset.compact) {
+    // Small tile: the room is the title (thermostats often share one name).
+    el.querySelector('.t-name').textContent = room || name;
+    sub = down ? 'No Response' : off ? 'Off' : reading;
+  } else {
+    el.querySelector('.t-name').textContent = name;
+    sub = down ? 'No Response' : [room, off ? 'Off' : reading].filter(Boolean).join(' · ');
+  }
   el.querySelector('.t-sub').textContent = sub;
   el.querySelectorAll('.th-btn').forEach((b) => { b.disabled = down || off; });
+}
+
+/** Humidity for a thermostat: its own reading, or a humidity sensor in the same room. */
+function humidityFor(e) {
+  if (e.attributes.current_humidity != null) return Math.round(e.attributes.current_humidity);
+  const area = areaOfEntity(e.entity_id);
+  if (!area) return null;
+  const s = allVisible().find((x) => M.domainOf(x.entity_id) === 'sensor' && x.attributes.device_class === 'humidity'
+    && areaOfEntity(x.entity_id) === area && !Number.isNaN(parseFloat(x.state)));
+  return s ? Math.round(parseFloat(s.state)) : null;
 }
 
 function sceneTile(e) {
@@ -504,9 +525,11 @@ function categoryTiles(cat) {
   const out = [];
   const list = categoryEntities(cat);
   if (cat === 'climate') {
-    list.filter((e) => M.domainOf(e.entity_id) === 'climate').forEach((e) => out.push(thermostatTile(e)));
+    const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate');
+    thermos.forEach((e) => out.push(thermostatTile(e, { compact: true })));
     list.filter((e) => M.domainOf(e.entity_id) !== 'climate').forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
-    climateSensorAreas().forEach((a) => out.push(roomClimateTile(a)));
+    const covered = new Set(thermos.map((e) => areaOfEntity(e.entity_id) || '__none'));
+    climateSensorAreas().filter((a) => !covered.has(a)).forEach((a) => out.push(roomClimateTile(a)));
     return out;
   }
   if (cat === 'lights' && list.length > 1) out.push(allOffTile());
@@ -805,6 +828,7 @@ function queueRefresh() {
     document.querySelectorAll('.page-sub[data-cat]').forEach((el) => { el.textContent = categorySummaryText(el.dataset.cat); });
     document.querySelectorAll('[data-kind="roomclimate"]').forEach(paintRoomClimate);
     document.querySelectorAll('[data-kind="alloff"]').forEach(paintAllOff);
+    document.querySelectorAll('[data-kind="thermo"]').forEach(paint);
   });
 }
 

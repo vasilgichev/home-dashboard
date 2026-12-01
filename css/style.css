@@ -745,3 +745,24 @@ button {
 /* Face titles on light wallpapers need more contrast. */
 .light-wp .page-head h1 { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 2px 18px rgba(0, 0, 0, 0.35); }
 .light-wp .page-sub { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 12px rgba(0, 0, 0, 0.4); }
+
+/* Compact one-square thermostat (Climate face): room, temperature, ∨ reading ∧. */
+.tile.thermo.compact { padding: calc(var(--cell) * 0.08) calc(var(--cell) * 0.05) calc(var(--cell) * 0.06); }
+.thermo.compact .th-title { text-align: center; -webkit-line-clamp: 1; padding: 0 6px; }
+.thermo.compact .th-temp { font-size: calc(var(--cell) * 0.4); }
+.thermo.compact .th-row { gap: 0; }
+.thermo.compact .th-btn { width: calc(var(--cell) * 0.24); height: calc(var(--cell) * 0.24); font-size: calc(var(--cell) * 0.17); flex: none; }
+.thermo.compact .t-sub { margin-top: 0; }
+/* A small coloured dot before the name while heating or cooling. */
+.thermo.active .t-name::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 2px 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  vertical-align: middle;
+}
+.thermo.compact .t-sub { font-size: clamp(12px, calc(var(--cell) * 0.08), 15px); padding: 0 2px; }
