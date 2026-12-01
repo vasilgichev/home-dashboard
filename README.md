@@ -119,6 +119,9 @@ window.DASHBOARD_CONFIG = {
 };
 ```
 
+`homeShows: 'heating'` fills the Home face with the thermostats and temperature
+sensors instead.
+
 `favorites` sets exactly which tiles are on the Home face. Without it, the face
 picks them for you.
 

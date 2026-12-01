@@ -32,6 +32,10 @@ window.DASHBOARD_CONFIG = {
   // null = follow the iPad's 12/24-hour setting.
   clock24h: null,
 
+  // What the home face shows: 'heating' (the thermostats and temperature sensors) or
+  // 'auto' (favorites below, or a mix of everything).
+  homeShows: 'heating',
+
   // Tiles on the home face, in order. Leave empty to pick automatically
   // (thermostat, clock, camera, weather, scenes, then lights, locks…).
   favorites: [

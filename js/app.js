@@ -20,6 +20,7 @@ const config = {
   startFace: 'clock',
   idleSeconds: 120,
   clock24h: null,
+  homeShows: 'auto',
   favorites: [],
   primaryThermostat: null,
   thermostatGroups: [],
@@ -800,6 +801,10 @@ function primaryThermostat() {
 }
 
 function homeTiles() {
+  if (config.homeShows === 'heating') {
+    const heating = categoryTiles('climate').filter((el) => el.matches('.thermo, .th-stack'));
+    if (heating.length) return heating;
+  }
   const out = [];
   const thermo = primaryThermostat();
   if (thermo) out.push(thermostatTile(thermo));
