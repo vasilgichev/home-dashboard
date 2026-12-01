@@ -2,7 +2,7 @@
 // modelled on the Apple Home control view: big pill slider, colour swatches,
 // thermostat dial, media transport.
 
-import * as M from './model.js';
+const M = await import(`./model.js${new URL(import.meta.url).search}`);
 
 let current = null; // { id, root, update, cleanup }
 let ctx = null;

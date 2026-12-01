@@ -13,8 +13,6 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="vendor/mdi/css/materialdesignicons.min.css">
-  <link rel="stylesheet" href="css/style.css">
-  <script src="config.js"></script>
 </head>
 <body>
   <div class="wallpaper" aria-hidden="true"></div>
@@ -30,6 +28,25 @@
   <nav id="dots" aria-label="Pages"></nav>
   <div id="status" hidden></div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module">
+    // Home Assistant lets browsers keep these files for a month, so load them
+    // under the number in version.txt (always fetched fresh). Change it with each update.
+    let v = '';
+    try {
+      const res = await fetch('version.txt', { cache: 'no-store' });
+      if (res.ok) v = `?v=${encodeURIComponent((await res.text()).trim())}`;
+    } catch { /* fall back to whatever is cached */ }
+
+    const load = (tag, props) => new Promise((done) => {
+      const el = Object.assign(document.createElement(tag), props);
+      el.onload = el.onerror = done;
+      document.head.append(el);
+    });
+    await Promise.all([
+      load('link', { rel: 'stylesheet', href: `css/style.css${v}` }),
+      load('script', { src: `config.js${v}` }),
+    ]);
+    await import(`./js/app.js${v}`);
+  </script>
 </body>
 </html>

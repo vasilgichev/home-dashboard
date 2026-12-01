@@ -44,7 +44,9 @@ folder, run `python3 -m http.server 8000` and go to
 3. **Make it an app.** In Safari, tap **Share → Add to Home Screen**. It opens
    full screen with no browser bars, and has its own Home icon.
 
-To update later: `cd /config/www/home-dashboard && git pull`.
+To update later: `cd /config/www/home-dashboard && git pull`, then reopen the dashboard.
+When you change any file yourself, also change the number in `version.txt`, or
+browsers may keep using their old copy for up to a month.
 
 ### Other ways to open it
 

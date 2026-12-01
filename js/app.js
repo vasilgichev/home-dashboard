@@ -1,11 +1,13 @@
 // HomeView-style dashboard: swipeable "faces" (clock, home, rooms, cameras)
 // made of large liquid-glass tiles over an abstract wallpaper.
 
-import { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } from './ha.js';
-import { DemoConnection } from './demo.js';
-import * as M from './model.js';
-import { initSheet, openSheet, closeSheet, updateSheet, openPanel } from './sheet.js';
-import { WALLPAPERS, wallpaperCss, isLightWallpaper } from './wallpaper.js';
+// Pass on this file's "?v=" (see index.html) so every module updates together.
+const v = new URL(import.meta.url).search;
+const { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } = await import(`./ha.js${v}`);
+const { DemoConnection } = await import(`./demo.js${v}`);
+const M = await import(`./model.js${v}`);
+const { initSheet, openSheet, closeSheet, updateSheet, openPanel } = await import(`./sheet.js${v}`);
+const { WALLPAPERS, wallpaperCss, isLightWallpaper } = await import(`./wallpaper.js${v}`);
 
 const config = {
   title: 'My Home',
