@@ -386,6 +386,7 @@ function paintAcc(el, e) {
   const room = roomOf(e.entity_id);
   const st = M.stateText(e);
   el.querySelector('.t-sub').textContent = down ? 'No Response'
+    : isGroup(e.entity_id) ? st
     : el.dataset.room === 'both' ? (st ? `${room} · ${st}` : room)
     : el.dataset.room ? room : st;
 }
@@ -712,8 +713,9 @@ function categoryTiles(cat) {
   const out = [];
   const list = categoryEntities(cat);
   if (cat === 'climate') {
+    const groupRank = (e) => (groupIds().indexOf(e.entity_id) + 1 || 999);
     const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate')
-      .sort((a, b) => isGroup(b.entity_id) - isGroup(a.entity_id)); // the big tiles first
+      .sort((a, b) => groupRank(a) - groupRank(b)); // the big tiles first, in config order
     thermos.forEach((e) => out.push(thermostatTile(e, { compact: true })));
     list.filter((e) => M.domainOf(e.entity_id) !== 'climate').forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
     const covered = new Set(thermos.flatMap((e) => (isGroup(e.entity_id) ? groupMembers(e.entity_id) : [e]))

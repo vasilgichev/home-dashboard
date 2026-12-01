@@ -58,6 +58,8 @@ const ENTITIES = [
   // Bedroom
   e('light.bedroom_bedside', 'on', { friendly_name: 'Bedroom Bedside Lamp', brightness: 77, color_mode: 'color_temp', supported_color_modes: ['color_temp', 'hs'] }, 'bedroom'),
   e('light.bedroom_ceiling', 'off', { friendly_name: 'Bedroom Ceiling', supported_color_modes: ['brightness'] }, 'bedroom'),
+  e('climate.bedroom_big', 'heat', { friendly_name: 'Radiator MB Big', current_temperature: 20.5, temperature: 21, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'bedroom'),
+  e('climate.bedroom_small', 'heat', { friendly_name: 'Radiator MB Small', current_temperature: 21.5, temperature: 21, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'bedroom'),
   e('fan.bedroom_fan', 'off', { friendly_name: 'Bedroom Fan', percentage: 0, supported_features: 1 }, 'bedroom'),
   e('cover.bedroom_curtains', 'closed', { friendly_name: 'Bedroom Curtains', device_class: 'curtain', current_position: 0, supported_features: 15 }, 'bedroom'),
   e('binary_sensor.bedroom_window', 'off', { friendly_name: 'Bedroom Window', device_class: 'window' }, 'bedroom'),
@@ -92,7 +94,10 @@ const ENTITIES = [
 ];
 
 // Shown as one thermostat (like config.thermostatGroups).
-export const DEMO_GROUPS = [{ name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'] }];
+export const DEMO_GROUPS = [
+  { name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'] },
+  { name: 'Bedroom', entities: ['climate.bedroom_big', 'climate.bedroom_small'] },
+];
 
 export class DemoConnection extends EventTarget {
   constructor() {

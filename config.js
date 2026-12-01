@@ -47,6 +47,7 @@ window.DASHBOARD_CONFIG = {
   // temperature and shows each one's own temperature and humidity.
   thermostatGroups: [
     { name: 'Living Area', entities: ['climate.ufh_thermostat_3', 'climate.ufh_thermostat_2', 'climate.ufh_thermostat'] },
+    { name: 'Master Bedroom', entities: ['climate.radiator_mb_big', 'climate.radiator_thermostat_ii_m_9'] },
   ],
 
   // Which weather entity to show (default: the first one found).
