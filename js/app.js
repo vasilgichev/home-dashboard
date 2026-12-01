@@ -1046,15 +1046,14 @@ function checkIdle() {
 
 /* ---------------- startup ---------------- */
 
-async function loadEverything() {
+/** Rooms, devices and which entity is in which room. */
+async function loadRegistries() {
   const conn = store.conn;
-  const [states, areas, devices, registry] = await Promise.all([
-    conn.getStates(),
+  const [areas, devices, registry] = await Promise.all([
     conn.getAreas().catch(() => []),
     conn.getDevices().catch(() => []),
     conn.getEntityRegistry().catch(() => []),
   ]);
-  store.states = Object.fromEntries(states.map((s) => [s.entity_id, s]));
   store.areas = areas.map((a) => ({ area_id: a.area_id, name: a.name }));
   const deviceArea = Object.fromEntries(devices.map((d) => [d.id, d.area_id]));
   store.entityArea = {};
@@ -1064,7 +1063,30 @@ async function loadEverything() {
     if (area) store.entityArea[r.entity_id] = area;
     if (r.hidden_by || r.disabled_by || r.entity_category) store.hiddenByRegistry.add(r.entity_id);
   }
+}
+
+// When rooms are added/renamed or a device is moved to another room in Home Assistant,
+// refresh straight away instead of waiting for a page reload.
+const REGISTRY_EVENTS = ['area_registry_updated', 'device_registry_updated', 'entity_registry_updated'];
+let registryTimer = null;
+function onRegistryChanged(event) {
+  if (!REGISTRY_EVENTS.includes(event?.event_type)) return;
+  clearTimeout(registryTimer);
+  registryTimer = setTimeout(async () => {
+    try { await loadRegistries(); render(); } catch (err) { console.warn('Registry refresh failed', err); }
+  }, 1000);
+}
+
+async function loadEverything() {
+  const conn = store.conn;
+  const [states] = await Promise.all([conn.getStates(), loadRegistries()]);
+  store.states = Object.fromEntries(states.map((s) => [s.entity_id, s]));
   await conn.subscribeEvents('state_changed', onStateChanged);
+  if (!(conn instanceof DemoConnection)) {
+    for (const type of REGISTRY_EVENTS) {
+      try { await conn.subscribeEvents(type, onRegistryChanged); } catch { /* not allowed for this user */ }
+    }
+  }
   render();
 }
 
