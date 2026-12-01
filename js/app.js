@@ -1,35 +1,48 @@
+// HomeView-style dashboard: swipeable "faces" (clock, home, rooms, cameras)
+// made of large liquid-glass tiles over an abstract wallpaper.
+
 import { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } from './ha.js';
 import { DemoConnection } from './demo.js';
 import * as M from './model.js';
 import { initSheet, openSheet, closeSheet, updateSheet, openPanel } from './sheet.js';
+import { WALLPAPERS, wallpaperCss, isLightWallpaper } from './wallpaper.js';
 
 const config = {
   title: 'My Home',
   hassUrl: '',
   demo: false,
-  wallpaper: 'sunrise',
+  wallpaper: 'starlight',
+  photos: [],
+  photoSeconds: 60,
+  faces: ['clock', 'home', 'rooms', 'cameras'],
+  startFace: 'clock',
+  idleSeconds: 120,
+  clock24h: null,
   favorites: [],
+  primaryThermostat: null,
+  weatherEntity: null,
   hiddenEntities: [],
   hiddenAreas: [],
   areaOrder: [],
   extraEntities: [],
   showCameras: true,
-  unassignedName: 'Default Room',
+  keepScreenOn: false,
   hideUnavailable: false,
   showOrphaned: false,
+  unassignedName: 'Default Room',
   ...(window.DASHBOARD_CONFIG || {}),
 };
-
-const WALLPAPERS = ['sunrise', 'ocean', 'dusk', 'forest', 'graphite'];
 
 const store = {
   conn: null,
   hassUrl: '',
   states: {},
-  areas: [], // [{ area_id, name }]
-  entityArea: {}, // entity_id -> area_id
+  areas: [],
+  entityArea: {},
   hiddenByRegistry: new Set(),
-  view: { type: 'home' },
+  pages: [],
+  pageIndex: 0,
+  capacity: 18,
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -43,8 +56,9 @@ const h = (tag, cls, html) => {
 /* ---------------- data helpers ---------------- */
 
 const state = (id) => store.states[id];
-const areaName = (areaId) => store.areas.find((a) => a.area_id === areaId)?.name || '';
+const areaName = (areaId) => (areaId === '__none' ? config.unassignedName : store.areas.find((a) => a.area_id === areaId)?.name || '');
 const areaOfEntity = (id) => store.entityArea[id] || null;
+const roomOf = (id) => areaName(areaOfEntity(id) || '__none');
 
 function url(path) {
   if (!path) return '';
@@ -72,14 +86,22 @@ function visible(e, { includeUnavailable = false } = {}) {
   return true;
 }
 
-function allVisible() {
-  return Object.values(store.states).filter(visible);
-}
+const allVisible = () => Object.values(store.states).filter((e) => visible(e));
 
 function tileEntities() {
-  return allVisible()
-    .filter((e) => M.isTileEntity(e) || config.extraEntities.includes(e.entity_id))
-    .filter((e) => !['scene', 'script', 'camera'].includes(M.domainOf(e.entity_id)) || config.extraEntities.includes(e.entity_id));
+  return allVisible().filter((e) => config.extraEntities.includes(e.entity_id) || M.isTileEntity(e));
+}
+
+const byName = (a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id);
+
+const DOMAIN_ORDER = ['climate', 'lock', 'light', 'switch', 'fan', 'cover', 'media_player', 'valve', 'binary_sensor'];
+function byImportance(a, b) {
+  const ua = a.state === 'unavailable' ? 1 : 0;
+  const ub = b.state === 'unavailable' ? 1 : 0;
+  if (ua !== ub) return ua - ub;
+  const da = DOMAIN_ORDER.indexOf(M.domainOf(a.entity_id));
+  const db = DOMAIN_ORDER.indexOf(M.domainOf(b.entity_id));
+  return (da === -1 ? 99 : da) - (db === -1 ? 99 : db) || byName(a, b);
 }
 
 function scenes(areaId) {
@@ -97,23 +119,14 @@ function cameras(areaId) {
     .sort(byName);
 }
 
-const DOMAIN_ORDER = ['climate', 'light', 'switch', 'fan', 'cover', 'media_player', 'lock', 'valve', 'binary_sensor'];
-function byName(a, b) {
-  return (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id);
-}
-function byDomainThenName(a, b) {
-  const ua = a.state === 'unavailable' ? 1 : 0;
-  const ub = b.state === 'unavailable' ? 1 : 0;
-  if (ua !== ub) return ua - ub; // not-responding accessories go last, like Apple Home
-  const da = DOMAIN_ORDER.indexOf(M.domainOf(a.entity_id));
-  const db = DOMAIN_ORDER.indexOf(M.domainOf(b.entity_id));
-  return (da === -1 ? 99 : da) - (db === -1 ? 99 : db) || byName(a, b);
+function weatherEntity() {
+  if (config.weatherEntity) return state(config.weatherEntity);
+  return Object.values(store.states).find((e) => M.domainOf(e.entity_id) === 'weather' && e.state !== 'unavailable');
 }
 
-/** Areas in display order, each with its tiles. Areas with nothing to show are skipped. */
-function rooms(filter = () => true) {
+function rooms() {
   const groups = new Map();
-  for (const e of tileEntities().filter(filter)) {
+  for (const e of tileEntities()) {
     const a = areaOfEntity(e.entity_id) || '__none';
     if (!groups.has(a)) groups.set(a, []);
     groups.get(a).push(e);
@@ -122,14 +135,12 @@ function rooms(filter = () => true) {
     const i = config.areaOrder.indexOf(id);
     return i === -1 ? 1000 : i;
   };
-  const areas = [...store.areas]
-    .filter((a) => !config.hiddenAreas.includes(a.area_id))
-    .sort((x, y) => order(x.area_id) - order(y.area_id) || x.name.localeCompare(y.name));
-  const result = areas
-    .filter((a) => groups.has(a.area_id))
-    .map((a) => ({ id: a.area_id, name: a.name, entities: groups.get(a.area_id).sort(byDomainThenName) }));
-  if (groups.has('__none')) result.push({ id: '__none', name: config.unassignedName, entities: groups.get('__none').sort(byDomainThenName) });
-  return result;
+  const list = store.areas
+    .filter((a) => !config.hiddenAreas.includes(a.area_id) && groups.has(a.area_id))
+    .sort((x, y) => order(x.area_id) - order(y.area_id) || x.name.localeCompare(y.name))
+    .map((a) => ({ id: a.area_id, name: a.name, entities: groups.get(a.area_id).sort(byImportance) }));
+  if (groups.has('__none')) list.push({ id: '__none', name: config.unassignedName, entities: groups.get('__none').sort(byImportance) });
+  return list;
 }
 
 function roomSummary(areaId) {
@@ -139,10 +150,15 @@ function roomSummary(areaId) {
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && M.domainOf(e.entity_id) === 'sensor' && !Number.isNaN(parseFloat(e.state)));
   const parts = [];
   if (temp) parts.push(M.formatTemp(M.domainOf(temp.entity_id) === 'climate' ? temp.attributes.current_temperature : temp.state));
-  if (hum) parts.push(`${Math.round(parseFloat(hum.state))}%`);
+  if (hum) parts.push(`${Math.round(parseFloat(hum.state))}% humidity`);
   const lightsOn = inArea.filter((e) => M.domainOf(e.entity_id) === 'light' && M.isOn(e)).length;
   if (lightsOn) parts.push(`${lightsOn} light${lightsOn > 1 ? 's' : ''} on`);
   return parts.join(' · ');
+}
+
+function notResponding() {
+  return Object.values(store.states)
+    .filter((e) => e.state === 'unavailable' && visible(e, { includeUnavailable: true }) && M.isTileEntity(e));
 }
 
 /* ---------------- actions ---------------- */
@@ -151,405 +167,514 @@ async function call(domain, service, data) {
   try {
     await store.conn.callService(domain, service, data);
   } catch (err) {
-    toast(`Couldn't control ${domain.replace('_', ' ')}: ${err.message}`);
+    toast(`Couldn't control that: ${err.message}`);
   }
 }
 
 function toast(message) {
-  const t = h('div', 'toast', '');
+  const t = h('div', 'toast');
   t.textContent = message;
   document.body.appendChild(t);
   requestAnimationFrame(() => t.classList.add('show'));
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3200);
 }
 
-/* ---------------- tiles ---------------- */
+/* ---------------- press handling ---------------- */
 
-const tileEls = new Map(); // entity_id -> Set<HTMLElement>
-
-function track(id, el) {
-  if (!tileEls.has(id)) tileEls.set(id, new Set());
-  tileEls.get(id).add(el);
-}
-
-function paintTile(el) {
-  const e = state(el.dataset.entity);
-  if (!e) { el.classList.add('unavailable'); return; }
-  const on = M.isOn(e);
-  const domain = M.domainOf(e.entity_id);
-  el.classList.toggle('on', on);
-  el.classList.toggle('unavailable', e.state === 'unavailable');
-  el.classList.toggle('alert', domain === 'binary_sensor' && on && ['moisture', 'smoke', 'carbon_monoxide', 'gas'].includes(e.attributes.device_class));
-  el.style.setProperty('--accent', M.accentColor(e));
-  const iconBox = el.querySelector('.tile-icon');
-  if (domain === 'climate' && e.attributes.current_temperature != null) {
-    iconBox.classList.add('text');
-    iconBox.textContent = M.formatTemp(e.attributes.current_temperature);
-  } else {
-    iconBox.classList.remove('text');
-    iconBox.innerHTML = `<i class="mdi ${M.iconFor(e)}"></i>`;
-  }
-  el.querySelector('.tile-state').textContent = M.stateText(e);
-  if (el.dataset.areaLabel === '1') {
-    el.querySelector('.tile-name').textContent = e.attributes.friendly_name || e.entity_id;
-  }
-}
-
-/**
- * Tap the icon to toggle, tap the name to open controls (like iOS 18+ Home).
- * Long-press anywhere also opens the controls.
- */
-function bindPress(el, { onTap, onIconTap, onLong }) {
+function bindPress(el, { onTap, onLong }) {
   let timer = null;
   let start = null;
   let longFired = false;
   el.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || ev.target.closest('button')) return;
     start = { x: ev.clientX, y: ev.clientY };
     longFired = false;
     el.classList.add('pressed');
     timer = setTimeout(() => {
       longFired = true;
       el.classList.remove('pressed');
-      if (navigator.vibrate) navigator.vibrate(10);
       onLong?.();
     }, 480);
   });
-  el.addEventListener('pointermove', (ev) => {
-    if (start && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 10) {
-      clearTimeout(timer);
-      el.classList.remove('pressed');
-      start = null;
-    }
-  });
   const cancel = () => { clearTimeout(timer); el.classList.remove('pressed'); start = null; };
+  el.addEventListener('pointermove', (ev) => {
+    if (start && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 10) cancel();
+  });
   el.addEventListener('pointercancel', cancel);
   el.addEventListener('pointerleave', cancel);
-  el.addEventListener('pointerup', (ev) => {
+  el.addEventListener('pointerup', () => {
     clearTimeout(timer);
     el.classList.remove('pressed');
     if (!start || longFired) { start = null; return; }
     start = null;
-    if (onIconTap && ev.target.closest('.tile-icon')) onIconTap();
-    else onTap?.();
+    onTap?.();
   });
   el.addEventListener('contextmenu', (ev) => ev.preventDefault());
 }
 
-function createTile(e, { showArea = false } = {}) {
+/* ---------------- tiles ---------------- */
+
+const tileEls = new Map(); // entity_id -> Set of elements
+function track(id, el) {
+  if (!tileEls.has(id)) tileEls.set(id, new Set());
+  tileEls.get(id).add(el);
+}
+
+function paint(el) {
+  const fn = PAINTERS[el.dataset.kind];
+  if (fn) fn(el, state(el.dataset.entity));
+}
+
+function bigTemp(t) {
+  if (t == null || Number.isNaN(Number(t))) return '–';
+  const v = Math.round(Number(t) * 2) / 2;
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+/** Square accessory tile: icon on top, name and room/state underneath. */
+function accessoryTile(e, { showRoom }) {
   const id = e.entity_id;
-  const el = h('div', 'tile glass');
+  const el = h('div', 'tile glass acc');
+  el.dataset.kind = 'acc';
   el.dataset.entity = id;
-  if (showArea) el.dataset.areaLabel = '1';
-  el.innerHTML = `
-    <div class="tile-icon"></div>
-    <div class="tile-text">
-      <div class="tile-name"></div>
-      <div class="tile-state"></div>
-    </div>`;
-  el.querySelector('.tile-name').textContent = M.shortName(e, areaName(areaOfEntity(id)));
-  const toggle = () => {
-    const a = M.tapAction(state(id));
-    if (a) {
-      el.classList.add('bump');
-      setTimeout(() => el.classList.remove('bump'), 220);
-      call(a.domain, a.service, a.data);
-    } else {
-      openSheet(id);
-    }
-  };
-  const open = () => (M.hasControls(state(id) || e) ? openSheet(id) : toggle());
-  bindPress(el, { onIconTap: toggle, onTap: open, onLong: () => openSheet(id) });
-  paintTile(el);
+  if (showRoom) el.dataset.room = '1';
+  el.innerHTML = '<div class="t-icon"></div><div class="t-name"></div><div class="t-sub"></div>';
+  bindPress(el, {
+    onTap: () => {
+      const s = state(id);
+      const action = M.tapAction(s);
+      if (action) {
+        el.classList.add('bump');
+        setTimeout(() => el.classList.remove('bump'), 220);
+        call(action.domain, action.service, action.data);
+      } else {
+        openSheet(id);
+      }
+    },
+    onLong: () => openSheet(id),
+  });
+  paint(el);
   track(id, el);
   return el;
 }
 
-function createSceneTile(e) {
+function paintAcc(el, e) {
+  if (!e) return;
+  const domain = M.domainOf(e.entity_id);
+  const on = M.isOn(e);
+  const down = e.state === 'unavailable';
+  el.classList.toggle('on', on && !down);
+  el.classList.toggle('unavailable', down);
+  el.classList.toggle('alert', domain === 'binary_sensor' && on && ['moisture', 'smoke', 'carbon_monoxide', 'gas'].includes(e.attributes.device_class));
+  el.style.setProperty('--accent', M.accentColor(e));
+  const icon = el.querySelector('.t-icon');
+  if (domain === 'climate' && e.attributes.current_temperature != null && !down) {
+    icon.className = 't-icon text';
+    icon.textContent = `${bigTemp(e.attributes.current_temperature)}°`;
+  } else {
+    icon.className = 't-icon';
+    icon.innerHTML = `<i class="mdi ${M.iconFor(e)}"></i>`;
+  }
+  el.querySelector('.t-name').textContent = M.shortName(e, roomOf(e.entity_id));
+  const room = roomOf(e.entity_id);
+  const st = M.stateText(e);
+  el.querySelector('.t-sub').textContent = down ? 'No Response'
+    : el.dataset.room ? room : st;
+}
+
+/** Big 2×2 thermostat tile: huge target temperature with ∨ ∧ below. */
+function thermostatTile(e) {
   const id = e.entity_id;
-  const el = h('div', 'tile scene glass');
+  const el = h('div', 'tile glass thermo span2');
+  el.dataset.kind = 'thermo';
   el.dataset.entity = id;
-  el.innerHTML = `<div class="tile-icon"><i class="mdi ${M.iconFor(e)}"></i></div><div class="tile-text"><div class="tile-name"></div></div>`;
-  el.querySelector('.tile-name').textContent = e.attributes.friendly_name || id;
+  el.innerHTML = `
+    <div class="th-temp"></div>
+    <div class="th-row">
+      <button class="th-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-chevron-down"></i></button>
+      <div class="th-label"><div class="t-name"></div><div class="t-sub"></div></div>
+      <button class="th-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button>
+    </div>`;
+  let sendTimer = null;
+  el.querySelectorAll('.th-btn').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const s = state(id);
+    if (!s || s.state === 'unavailable' || s.attributes.temperature == null) { openSheet(id); return; }
+    const a = s.attributes;
+    const step = a.target_temp_step || (a.temperature_unit === '°F' || (a.max_temp || 0) > 50 ? 1 : 0.5);
+    const base = el._pending ?? a.temperature;
+    const next = Math.min(a.max_temp ?? 99, Math.max(a.min_temp ?? 0, base + step * Number(b.dataset.dir)));
+    el._pending = Math.round(next * 10) / 10;
+    el._pendingAt = Date.now();
+    paint(el);
+    clearTimeout(sendTimer);
+    sendTimer = setTimeout(() => call('climate', 'set_temperature', { entity_id: id, temperature: el._pending }), 700);
+  }));
+  bindPress(el, { onTap: () => openSheet(id), onLong: () => openSheet(id) });
+  paint(el);
+  track(id, el);
+  return el;
+}
+
+function paintThermo(el, e) {
+  if (!e) return;
+  const a = e.attributes;
+  const down = e.state === 'unavailable';
+  const off = e.state === 'off';
+  if (el._pending != null && (Date.now() - el._pendingAt > 5000 || a.temperature === el._pending)) el._pending = null;
+  const target = el._pending ?? a.temperature;
+  el.classList.toggle('unavailable', down);
+  el.classList.toggle('off', off);
+  el.style.setProperty('--accent', M.hvacColor(e.state, a.hvac_action));
+  el.querySelector('.th-temp').textContent = down ? '–' : off || target == null ? bigTemp(a.current_temperature) : bigTemp(target);
+  el.querySelector('.t-name').textContent = M.shortName(e, roomOf(e.entity_id)) || 'Thermostat';
+  const room = roomOf(e.entity_id);
+  let sub;
+  if (down) sub = 'No Response';
+  else if (off) sub = `${room} · Off`;
+  else if (a.hvac_action === 'heating') sub = `${room} · Heating`;
+  else if (a.hvac_action === 'cooling') sub = `${room} · Cooling`;
+  else sub = a.current_temperature != null ? `${room} · ${bigTemp(a.current_temperature)}°` : room;
+  el.querySelector('.t-sub').textContent = sub;
+  el.querySelectorAll('.th-btn').forEach((b) => { b.disabled = down || off; });
+}
+
+function sceneTile(e) {
+  const id = e.entity_id;
+  const el = h('div', 'tile glass acc scene');
+  el.innerHTML = `<div class="t-icon"><i class="mdi ${M.iconFor(e)}"></i></div><div class="t-name"></div><div class="t-sub">Scene</div>`;
+  el.querySelector('.t-name').textContent = M.shortName(e, roomOf(id));
   bindPress(el, {
     onTap: () => {
       el.classList.add('flash');
-      setTimeout(() => el.classList.remove('flash'), 900);
+      setTimeout(() => el.classList.remove('flash'), 1000);
       call(M.domainOf(id), 'turn_on', { entity_id: id });
     },
   });
   return el;
 }
 
-const cameraTimers = new Set();
-function createCameraTile(e) {
-  const el = h('div', 'camera-tile');
-  el.innerHTML = `<img alt=""><div class="camera-label"><span class="live-dot"></span><span></span></div>`;
-  el.querySelector('.camera-label span:last-child').textContent = M.shortName(e, '') || e.entity_id;
+const timers = new Set();
+function every(ms, fn) {
+  const t = setInterval(fn, ms);
+  timers.add(t);
+  return t;
+}
+
+function cameraTile(e, cls = '') {
+  const el = h('div', `tile cam ${cls}`);
+  el.innerHTML = '<img alt=""><div class="cam-label"><span class="live-dot"></span><span></span></div>';
+  el.querySelector('.cam-label span:last-child').textContent = M.shortName(e, '');
   const img = el.querySelector('img');
   const refresh = () => {
     const s = state(e.entity_id);
     if (s && !document.hidden) img.src = cameraUrl(s);
   };
   refresh();
-  cameraTimers.add(setInterval(refresh, 10_000));
-  el.addEventListener('click', () => openSheet(e.entity_id));
+  every(10_000, refresh);
+  bindPress(el, { onTap: () => openSheet(e.entity_id), onLong: () => openSheet(e.entity_id) });
   return el;
 }
 
-/* ---------------- layout ---------------- */
+function clockTile() {
+  const el = h('div', 'tile glass analog');
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const long = i % 3 === 0;
+    return `<line x1="50" y1="${long ? 7 : 8}" x2="50" y2="${long ? 17 : 14}" transform="rotate(${i * 30} 50 50)" class="${long ? 'tick major' : 'tick'}"/>`;
+  }).join('');
+  el.innerHTML = `<svg viewBox="0 0 100 100">${ticks}
+      <line class="hand hour" x1="50" y1="53" x2="50" y2="29"/>
+      <line class="hand minute" x1="50" y1="54" x2="50" y2="14"/>
+      <line class="hand second" x1="50" y1="58" x2="50" y2="11"/>
+      <circle class="hub" cx="50" cy="50" r="2.4"/></svg>`;
+  el.dataset.kind = 'analog';
+  clockEls.add(el);
+  return el;
+}
 
-function section(title, extraClass = '', summaryAreaId = null) {
-  const sec = h('section', `section ${extraClass}`);
-  const head = h('div', 'section-head');
-  const t = h('h2');
-  t.textContent = title;
-  head.appendChild(t);
-  if (summaryAreaId) {
-    const s = h('span', 'room-summary');
-    s.dataset.area = summaryAreaId;
-    s.textContent = roomSummary(summaryAreaId);
-    head.appendChild(s);
-    t.classList.add('link');
-    t.addEventListener('click', () => go({ type: 'area', id: summaryAreaId }));
+const WEATHER = {
+  'clear-night': ['weather-night', 'Clear'], cloudy: ['weather-cloudy', 'Cloudy'], fog: ['weather-fog', 'Fog'],
+  hail: ['weather-hail', 'Hail'], lightning: ['weather-lightning', 'Storms'], 'lightning-rainy': ['weather-lightning-rainy', 'Storms'],
+  partlycloudy: ['weather-partly-cloudy', 'Partly Cloudy'], pouring: ['weather-pouring', 'Heavy Rain'], rainy: ['weather-rainy', 'Rain'],
+  snowy: ['weather-snowy', 'Snow'], 'snowy-rainy': ['weather-snowy-rainy', 'Sleet'], sunny: ['weather-sunny', 'Sunny'],
+  windy: ['weather-windy', 'Windy'], 'windy-variant': ['weather-windy-variant', 'Windy'], exceptional: ['alert-circle-outline', 'Alert'],
+};
+const weatherInfo = (e) => WEATHER[e?.state] || ['weather-partly-cloudy', M.titleCase(e?.state || '')];
+
+function weatherTile(e) {
+  const el = h('div', 'tile glass weather');
+  el.dataset.kind = 'weather';
+  el.dataset.entity = e.entity_id;
+  el.innerHTML = '<i class="mdi w-icon"></i><div class="w-temp"></div><div class="t-sub w-cond"></div>';
+  paint(el);
+  track(e.entity_id, el);
+  return el;
+}
+
+function paintWeather(el, e) {
+  if (!e) return;
+  const [icon, label] = weatherInfo(e);
+  el.querySelector('.w-icon').className = `mdi w-icon mdi-${icon}`;
+  el.querySelector('.w-temp').textContent = e.attributes.temperature != null ? `${Math.round(e.attributes.temperature)}°` : '';
+  el.querySelector('.w-cond').textContent = label;
+}
+
+const PAINTERS = { acc: paintAcc, thermo: paintThermo, weather: paintWeather };
+
+function tileFor(e, { showRoom }) {
+  switch (M.domainOf(e.entity_id)) {
+    case 'scene':
+    case 'script': return sceneTile(e);
+    case 'camera': return cameraTile(e);
+    default: return accessoryTile(e, { showRoom });
   }
-  sec.appendChild(head);
+}
+
+/* ---------------- faces / pages ---------------- */
+
+const clockEls = new Set();
+
+function buildPages() {
+  const pages = [];
+  for (const face of config.faces) {
+    if (face === 'clock') pages.push({ id: 'clock', type: 'clock', label: 'Clock' });
+    else if (face === 'home') pages.push({ id: 'home', type: 'home', label: config.title });
+    else if (face === 'rooms') rooms().forEach((r) => pages.push({ id: `room:${r.id}`, type: 'room', areaId: r.id, label: r.name }));
+    else if (face === 'cameras' && cameras().length) pages.push({ id: 'cameras', type: 'cameras', label: 'Cameras' });
+  }
+  if (!pages.length) pages.push({ id: 'home', type: 'home', label: config.title });
+  return pages;
+}
+
+function primaryThermostat() {
+  if (config.primaryThermostat && state(config.primaryThermostat)) return state(config.primaryThermostat);
+  const all = tileEntities().filter((e) => M.domainOf(e.entity_id) === 'climate');
+  return all.find((e) => e.state !== 'unavailable') || all[0] || null;
+}
+
+function homeTiles() {
+  const out = [];
+  const thermo = primaryThermostat();
+  if (thermo) out.push(thermostatTile(thermo));
+  out.push(clockTile());
+  const cams = cameras();
+  if (cams[0]) out.push(cameraTile(cams[0]));
+  const w = weatherEntity();
+  if (w) out.push(weatherTile(w));
+
+  const favs = config.favorites.map(state).filter(Boolean).filter((e) => visible(e));
+  if (favs.length) {
+    favs.forEach((e) => out.push(tileFor(e, { showRoom: true })));
+    return out;
+  }
+  // Automatic: fill exactly one screen, like a HomeView face (no scrolling).
+  const used = out.reduce((n, el) => n + (el.classList.contains('span2') ? 4 : 1), 0);
+  let free = Math.max(0, store.capacity - used);
+  scenes().slice(0, Math.min(2, free)).forEach((s) => { out.push(sceneTile(s)); free -= 1; });
+  tileEntities()
+    .filter((e) => e !== thermo && e.state !== 'unavailable')
+    .filter((e) => ['lock', 'light', 'cover', 'fan', 'switch', 'media_player', 'valve', 'climate'].includes(M.domainOf(e.entity_id)))
+    .sort(byImportance)
+    .slice(0, free)
+    .forEach((e) => out.push(accessoryTile(e, { showRoom: true })));
+  return out;
+}
+
+function roomTiles(room) {
+  const out = [];
+  const areaId = room.id === '__none' ? null : room.id;
+  const climates = room.entities.filter((e) => M.domainOf(e.entity_id) === 'climate');
+  if (climates[0]) out.push(thermostatTile(climates[0]));
+  if (areaId) cameras(areaId).forEach((c) => out.push(cameraTile(c)));
+  if (areaId) scenes(areaId).forEach((s) => out.push(sceneTile(s)));
+  room.entities.filter((e) => e !== climates[0]).forEach((e) => out.push(accessoryTile(e, { showRoom: false })));
+  return out;
+}
+
+function renderPage(page) {
+  const sec = h('section', `page page-${page.type}`);
+  sec.dataset.page = page.id;
+
+  if (page.type === 'clock') {
+    sec.innerHTML = `
+      <div class="photo-layer"></div>
+      <div class="big-clock"><span class="hh"></span><span class="mm"></span></div>
+      <div class="clock-info"><div class="ci-date"></div><div class="ci-weather"></div></div>`;
+    bindPress(sec, { onTap: () => goToPage(store.pages.findIndex((p) => p.type !== 'clock')) });
+    setupPhotos(sec.querySelector('.photo-layer'));
+    return sec;
+  }
+
+  const inner = h('div', 'page-inner');
+  sec.appendChild(inner);
+
+  if (page.type === 'room') {
+    const head = h('header', 'page-head');
+    head.innerHTML = '<h1></h1><div class="page-sub" data-area=""></div>';
+    head.querySelector('h1').textContent = page.label;
+    const sub = head.querySelector('.page-sub');
+    sub.dataset.area = page.areaId;
+    sub.textContent = roomSummary(page.areaId);
+    inner.appendChild(head);
+  }
+
+  const grid = h('div', 'grid');
+  inner.appendChild(grid);
+
+  if (page.type === 'home') homeTiles().forEach((t) => grid.appendChild(t));
+  else if (page.type === 'room') {
+    const room = rooms().find((r) => r.id === page.areaId);
+    if (room) roomTiles(room).forEach((t) => grid.appendChild(t));
+  } else if (page.type === 'cameras') {
+    grid.className = 'cam-grid';
+    cameras().slice(0, 9).forEach((c) => grid.appendChild(cameraTile(c)));
+  }
   return sec;
 }
 
-function grid(cls = 'grid') {
-  return h('div', cls);
-}
-
-function renderChips(container) {
-  container.innerHTML = '';
-  const entities = allVisible();
-  for (const cat of M.CATEGORIES) {
-    const members = entities.filter((e) => M.categoryOf(e) === cat.id);
-    if (!members.length) continue;
-    const sum = M.categorySummary(cat.id, members);
-    const chip = h('button', `chip glass${sum.active ? ' active' : ''}${sum.alert ? ' alert' : ''}${store.view.type === 'category' && store.view.id === cat.id ? ' selected' : ''}`);
-    chip.style.setProperty('--accent', cat.color);
-    chip.innerHTML = `<i class="mdi ${cat.icon}"></i><span class="chip-text"><span class="chip-label"></span><span class="chip-sum"></span></span>`;
-    chip.querySelector('.chip-label').textContent = cat.label;
-    chip.querySelector('.chip-sum').textContent = sum.text;
-    chip.addEventListener('click', () => go(store.view.type === 'category' && store.view.id === cat.id ? { type: 'home' } : { type: 'category', id: cat.id }));
-    container.appendChild(chip);
-  }
-}
-
-function renderSidebar() {
-  const nav = $('#nav');
-  nav.innerHTML = '';
-  const item = (label, icon, view, color) => {
-    const b = h('button', 'nav-item');
-    b.innerHTML = `<i class="mdi ${icon}"></i><span></span>`;
-    b.querySelector('span').textContent = label;
-    if (color) b.style.setProperty('--accent', color);
-    const v = store.view;
-    if (v.type === view.type && v.id === view.id) b.classList.add('selected');
-    b.addEventListener('click', () => { go(view); document.body.classList.remove('nav-open'); });
-    nav.appendChild(b);
-  };
-  item(config.title, 'mdi-home', { type: 'home' }, '#FF9F0A');
-  const entities = allVisible();
-  for (const cat of M.CATEGORIES) {
-    if (entities.some((e) => M.categoryOf(e) === cat.id)) item(cat.label, cat.icon, { type: 'category', id: cat.id }, cat.color);
-  }
-  const roomList = rooms();
-  if (roomList.length) {
-    nav.appendChild(h('div', 'nav-heading', 'Rooms'));
-    for (const r of roomList) item(r.name, roomIcon(r.name), { type: 'area', id: r.id }, '#8E8E93');
-  }
-}
-
-function roomIcon(name) {
-  const n = name.toLowerCase();
-  const table = [
-    ['living', 'mdi-sofa'], ['lounge', 'mdi-sofa'], ['kitchen', 'mdi-countertop'], ['dining', 'mdi-silverware-fork-knife'],
-    ['bed', 'mdi-bed'], ['bath', 'mdi-shower'], ['office', 'mdi-desk'], ['study', 'mdi-desk'], ['garage', 'mdi-garage'],
-    ['garden', 'mdi-flower'], ['yard', 'mdi-flower'], ['outdoor', 'mdi-tree'], ['entr', 'mdi-door'], ['hall', 'mdi-door'],
-    ['kid', 'mdi-teddy-bear'], ['nursery', 'mdi-baby-carriage'], ['laundry', 'mdi-washing-machine'], ['tv', 'mdi-television'],
-  ];
-  return table.find(([k]) => n.includes(k))?.[1] || 'mdi-door-open';
-}
-
-function clearTiles() {
-  tileEls.clear();
-  cameraTimers.forEach(clearInterval);
-  cameraTimers.clear();
-}
-
 function render() {
-  clearTiles();
-  const main = $('#content');
-  main.innerHTML = '';
-  const v = store.view;
+  tileEls.clear();
+  clockEls.clear();
+  timers.forEach(clearInterval);
+  timers.clear();
 
-  const title = v.type === 'home' ? config.title
-    : v.type === 'category' ? M.CATEGORIES.find((c) => c.id === v.id)?.label
-      : v.id === '__none' ? config.unassignedName : areaName(v.id);
-  $('#page-title').textContent = title || config.title;
-  const subtitle = $('#page-subtitle');
-  subtitle.dataset.area = v.type === 'area' ? v.id : '';
-  paintSubtitle();
-  document.title = title || config.title;
-
-  renderChips($('#chips'));
-  renderSidebar();
-
-  if (v.type === 'home') {
-    const cams = cameras();
-    if (cams.length) {
-      const sec = section('Cameras', 'cameras');
-      const row = grid('camera-row');
-      cams.forEach((c) => row.appendChild(createCameraTile(c)));
-      sec.appendChild(row);
-      main.appendChild(sec);
-    }
-    const sc = scenes();
-    if (sc.length) {
-      const sec = section('Scenes');
-      const g = grid();
-      sc.forEach((s) => g.appendChild(createSceneTile(s)));
-      sec.appendChild(g);
-      main.appendChild(sec);
-    }
-    const favs = config.favorites.map(state).filter(Boolean);
-    if (favs.length) {
-      const sec = section('Favorites');
-      const g = grid();
-      favs.forEach((e) => g.appendChild(M.domainOf(e.entity_id) === 'scene' ? createSceneTile(e) : createTile(e, { showArea: true })));
-      sec.appendChild(g);
-      main.appendChild(sec);
-    }
-    for (const r of rooms()) {
-      const sec = section(r.name, 'room', r.id);
-      const g = grid();
-      r.entities.forEach((e) => g.appendChild(createTile(e)));
-      sec.appendChild(g);
-      main.appendChild(sec);
-    }
-  } else if (v.type === 'category') {
-    if (v.id === 'security') {
-      const cams = cameras();
-      if (cams.length) {
-        const sec = section('Cameras', 'cameras');
-        const row = grid('camera-row');
-        cams.forEach((c) => row.appendChild(createCameraTile(c)));
-        sec.appendChild(row);
-        main.appendChild(sec);
-      }
-    }
-    const list = rooms((e) => M.categoryOf(e) === v.id);
-    for (const r of list) {
-      const sec = section(r.name, 'room', r.id);
-      const g = grid();
-      r.entities.forEach((e) => g.appendChild(createTile(e)));
-      sec.appendChild(g);
-      main.appendChild(sec);
-    }
-    if (!list.length) main.appendChild(h('div', 'empty', 'Nothing here yet.'));
-  } else if (v.type === 'area') {
-    const cams = cameras(v.id === '__none' ? null : v.id).filter((c) => v.id !== '__none' || !areaOfEntity(c.entity_id));
-    if (cams.length) {
-      const row = grid('camera-row');
-      cams.forEach((c) => row.appendChild(createCameraTile(c)));
-      const sec = section('Cameras', 'cameras');
-      sec.appendChild(row);
-      main.appendChild(sec);
-    }
-    const sc = v.id === '__none' ? [] : scenes(v.id);
-    if (sc.length) {
-      const sec = section('Scenes');
-      const g = grid();
-      sc.forEach((s) => g.appendChild(createSceneTile(s)));
-      sec.appendChild(g);
-      main.appendChild(sec);
-    }
-    const r = rooms().find((x) => x.id === v.id);
-    if (r) {
-      // Group tiles by type inside a room, like Apple Home's room view.
-      const groups = [
-        ['Climate', (e) => M.categoryOf(e) === 'climate'],
-        ['Lights', (e) => M.domainOf(e.entity_id) === 'light'],
-        ['Security', (e) => M.categoryOf(e) === 'security'],
-        ['Speakers & TVs', (e) => M.domainOf(e.entity_id) === 'media_player'],
-        ['Water', (e) => M.categoryOf(e) === 'water'],
-      ];
-      const used = new Set();
-      for (const [label, test] of groups) {
-        const items = r.entities.filter((e) => !used.has(e.entity_id) && test(e));
-        if (!items.length) continue;
-        items.forEach((e) => used.add(e.entity_id));
-        const sec = section(label);
-        const g = grid();
-        items.forEach((e) => g.appendChild(createTile(e)));
-        sec.appendChild(g);
-        main.appendChild(sec);
-      }
-      const rest = r.entities.filter((e) => !used.has(e.entity_id));
-      if (rest.length) {
-        const sec = section('Accessories');
-        const g = grid();
-        rest.forEach((e) => g.appendChild(createTile(e)));
-        sec.appendChild(g);
-        main.appendChild(sec);
-      }
-    }
-  }
-
-  if (!main.children.length) {
-    main.appendChild(h('div', 'empty', 'No accessories found. Check that your devices are assigned to areas in Home Assistant.'));
-  }
+  const currentId = store.pages[store.pageIndex]?.id || sessionPage();
+  store.pages = buildPages();
+  const pager = $('#pager');
+  pager.innerHTML = '';
+  store.pages.forEach((p) => pager.appendChild(renderPage(p)));
+  renderDots();
+  tickClock();
+  const idx = Math.max(0, store.pages.findIndex((p) => p.id === currentId));
+  goToPage(idx === -1 ? 0 : idx, false);
 }
 
-function notResponding() {
-  return Object.values(store.states)
-    .filter((e) => e.state === 'unavailable' && visible(e, { includeUnavailable: true }) && M.isTileEntity(e));
+function sessionPage() {
+  try { return sessionStorage.getItem('hd.page') || config.startFace; } catch { return config.startFace; }
 }
 
-/** Under the title: the room summary, or on the home screen "3 accessories not responding". */
-function paintSubtitle() {
-  const el = $('#page-subtitle');
-  const v = store.view;
-  el.classList.remove('warning');
-  el.onclick = null;
-  if (v.type === 'area') {
-    el.textContent = roomSummary(v.id);
-    return;
+function renderDots() {
+  const dots = $('#dots');
+  dots.innerHTML = '';
+  store.pages.forEach((p, i) => {
+    const b = h('button', 'dot');
+    b.setAttribute('aria-label', p.label);
+    if (p.type === 'clock') b.classList.add('dot-clock');
+    if (p.type === 'cameras') b.classList.add('dot-cam');
+    b.addEventListener('click', () => goToPage(i));
+    dots.appendChild(b);
+  });
+  paintDots();
+}
+
+function paintDots() {
+  [...$('#dots').children].forEach((d, i) => d.classList.toggle('active', i === store.pageIndex));
+  const page = store.pages[store.pageIndex];
+  document.body.classList.toggle('on-clock', page?.type === 'clock');
+}
+
+function goToPage(i, smooth = true) {
+  if (i < 0 || i >= store.pages.length) return;
+  const pager = $('#pager');
+  pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+  setPageIndex(i);
+}
+
+function setPageIndex(i) {
+  if (i === store.pageIndex && document.body.dataset.ready) return;
+  store.pageIndex = i;
+  document.body.dataset.ready = '1';
+  try { sessionStorage.setItem('hd.page', store.pages[i]?.id || ''); } catch { /* ignore */ }
+  paintDots();
+}
+
+/* ---------------- grid sizing ---------------- */
+
+function layout() {
+  const W = document.documentElement.clientWidth;
+  const H = window.innerHeight;
+  const pad = W < 600 ? 16 : 28;
+  const gap = W < 600 ? 12 : 18;
+  const cols = W >= 1060 ? 6 : W >= 700 ? 4 : W >= 460 ? 3 : 2;
+  const cell = Math.floor((W - pad * 2 - gap * (cols - 1)) / cols);
+  const root = document.documentElement.style;
+  root.setProperty('--cols', cols);
+  root.setProperty('--cell', `${cell}px`);
+  root.setProperty('--gap', `${gap}px`);
+  root.setProperty('--pad', `${pad}px`);
+  root.setProperty('--vh', `${H}px`);
+  // How many tiles fit on one screen (between the top margin and the page dots).
+  const usable = H - (pad + 30) - 76;
+  const rows = Math.max(2, Math.floor((usable + gap) / (cell + gap)));
+  const capacity = cols * rows;
+  const changed = capacity !== store.capacity;
+  store.capacity = capacity;
+  if (changed && store.pages.length) render();
+  else goToPage(store.pageIndex, false);
+}
+
+/* ---------------- clock & photos ---------------- */
+
+function use24h() {
+  if (config.clock24h != null) return config.clock24h;
+  const parts = new Intl.DateTimeFormat([], { hour: 'numeric' }).formatToParts(new Date());
+  return !parts.some((p) => p.type === 'dayPeriod');
+}
+
+function tickClock() {
+  const now = new Date();
+  let hh = now.getHours();
+  if (!use24h()) hh = hh % 12 || 12;
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const face = document.querySelector('.page-clock');
+  if (face) {
+    face.querySelector('.hh').textContent = use24h() ? String(hh).padStart(2, '0') : String(hh);
+    face.querySelector('.mm').textContent = mm;
+    face.querySelector('.ci-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    const w = weatherEntity();
+    face.querySelector('.ci-weather').innerHTML = '';
+    if (w) {
+      const [icon, label] = weatherInfo(w);
+      face.querySelector('.ci-weather').innerHTML = `<i class="mdi mdi-${icon}"></i> <span></span>`;
+      face.querySelector('.ci-weather span').textContent = `${w.attributes.temperature != null ? `${Math.round(w.attributes.temperature)}° ` : ''}${label}`;
+    }
   }
-  const n = v.type === 'home' && !config.hideUnavailable ? notResponding().length : 0;
-  if (n) {
-    el.innerHTML = '<i class="mdi mdi-alert-circle-outline"></i> <span></span>';
-    el.querySelector('span').textContent = `${n} ${n === 1 ? 'accessory' : 'accessories'} not responding`;
-    el.classList.add('warning');
-    el.onclick = () => openSettings();
-  } else {
-    el.textContent = '';
-  }
+  const sec = now.getSeconds();
+  const min = now.getMinutes() + sec / 60;
+  const hour = (now.getHours() % 12) + min / 60;
+  clockEls.forEach((el) => {
+    el.querySelector('.hour').setAttribute('transform', `rotate(${hour * 30} 50 50)`);
+    el.querySelector('.minute').setAttribute('transform', `rotate(${min * 6} 50 50)`);
+    el.querySelector('.second').setAttribute('transform', `rotate(${sec * 6} 50 50)`);
+  });
 }
 
-function go(view) {
-  store.view = view;
-  try { sessionStorage.setItem('hd.view', JSON.stringify(view)); } catch { /* ignore */ }
-  closeSheet();
-  render();
-  $('#scroller').scrollTo({ top: 0, behavior: 'instant' });
+function setupPhotos(layer) {
+  const photos = config.photos || [];
+  if (!photos.length) return;
+  let i = 0;
+  const show = () => {
+    const img = h('div', 'photo');
+    img.style.backgroundImage = `url("${url(photos[i % photos.length])}")`;
+    layer.appendChild(img);
+    requestAnimationFrame(() => img.classList.add('in'));
+    const old = [...layer.children].slice(0, -1);
+    setTimeout(() => old.forEach((o) => o.remove()), 1600);
+    i += 1;
+  };
+  show();
+  if (photos.length > 1) every(Math.max(10, config.photoSeconds) * 1000, show);
 }
 
-/* Light-weight refresh of summaries after state changes (tiles update themselves). */
-let headerQueued = false;
-function queueHeaderRefresh() {
-  if (headerQueued) return;
-  headerQueued = true;
+/* ---------------- live updates ---------------- */
+
+let refreshQueued = false;
+function queueRefresh() {
+  if (refreshQueued) return;
+  refreshQueued = true;
   requestAnimationFrame(() => {
-    headerQueued = false;
-    renderChips($('#chips'));
-    paintSubtitle();
-    document.querySelectorAll('[data-area]').forEach((el) => {
-      if (el.dataset.area) el.textContent = roomSummary(el.dataset.area);
-    });
+    refreshQueued = false;
+    document.querySelectorAll('.page-sub[data-area]').forEach((el) => { el.textContent = roomSummary(el.dataset.area); });
   });
 }
 
@@ -558,17 +683,28 @@ function onStateChanged(event) {
   const known = id in store.states;
   if (next) store.states[id] = next;
   else delete store.states[id];
-  if (!known || !next) {
-    // entity added/removed: rebuild the page
-    render();
-    return;
-  }
-  tileEls.get(id)?.forEach(paintTile);
+  if (!known || !next) { render(); return; }
+  tileEls.get(id)?.forEach(paint);
   updateSheet(id);
-  queueHeaderRefresh();
+  queueRefresh();
 }
 
-/* ---------------- settings ---------------- */
+/* ---------------- settings & menus ---------------- */
+
+function openRooms() {
+  openPanel('Go to', (body) => {
+    const list = h('div', 'page-list');
+    store.pages.forEach((p, i) => {
+      const b = h('button', `page-link${i === store.pageIndex ? ' current' : ''}`);
+      const icon = p.type === 'clock' ? 'mdi-clock-outline' : p.type === 'home' ? 'mdi-home' : p.type === 'cameras' ? 'mdi-cctv' : 'mdi-door-open';
+      b.innerHTML = `<i class="mdi ${icon}"></i><span></span>`;
+      b.querySelector('span').textContent = p.label;
+      b.addEventListener('click', () => { closeSheet(); goToPage(i); });
+      list.appendChild(b);
+    });
+    body.appendChild(list);
+  });
+}
 
 function openSettings() {
   const settings = loadSettings();
@@ -585,7 +721,7 @@ function openSettings() {
           <div class="wallpapers"></div>
         </div>
         <label class="check"><input name="hideUnavailable" type="checkbox"> Hide accessories that aren't responding</label>
-        <label class="check"><input name="demo" type="checkbox"> Demo mode (fake devices, no Home Assistant needed)</label>
+        <label class="check"><input name="demo" type="checkbox"> Demo mode (pretend devices, no Home Assistant needed)</label>
         <div class="diagnostics"></div>
         <div class="settings-actions">
           <button type="button" class="secondary" data-action="logout">Sign Out</button>
@@ -600,10 +736,11 @@ function openSettings() {
     form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;
     const wp = body.querySelector('.wallpapers');
     let chosen = settings.wallpaper || config.wallpaper;
-    WALLPAPERS.forEach((name) => {
-      const b = h('button', `wallpaper-swatch wp-${name}`);
+    Object.entries(WALLPAPERS).forEach(([name, info]) => {
+      const b = h('button', 'wallpaper-swatch');
       b.type = 'button';
-      b.title = name;
+      b.title = info.label;
+      b.style.background = wallpaperCss(name);
       b.classList.toggle('selected', name === chosen);
       b.addEventListener('click', () => {
         chosen = name;
@@ -634,18 +771,13 @@ function openSettings() {
 function renderDiagnostics(el) {
   if (!store.conn) { el.remove(); return; }
   const all = Object.values(store.states);
-  const tiles = tileEntities();
   const down = notResponding();
   const orphaned = all.filter(M.isOrphaned).length;
   const where = store.conn instanceof DemoConnection ? 'Demo mode' : `Connected to ${store.hassUrl}`;
-  el.innerHTML = `
-    <div class="diag-title">Connection</div>
-    <div class="diag-line"></div>
-    <div class="diag-line"></div>
-    <div class="diag-down"></div>`;
-  const [line1, line2] = el.querySelectorAll('.diag-line');
-  line1.textContent = `${where}${store.conn.connected ? '' : ' (offline)'}`;
-  line2.textContent = `${all.length} entities from Home Assistant · ${tiles.length} shown · ${store.areas.length} areas`
+  el.innerHTML = '<div class="diag-title">Connection</div><div class="diag-line"></div><div class="diag-line"></div><div class="diag-down"></div>';
+  const [l1, l2] = el.querySelectorAll('.diag-line');
+  l1.textContent = `${where}${store.conn.connected ? '' : ' (offline)'}`;
+  l2.textContent = `${all.length} entities · ${tileEntities().length} shown · ${store.areas.length} areas`
     + (orphaned ? ` · ${orphaned} leftover${orphaned === 1 ? '' : 's'} hidden` : '');
   if (down.length) {
     const box = el.querySelector('.diag-down');
@@ -653,9 +785,8 @@ function renderDiagnostics(el) {
     head.textContent = 'Not responding (Home Assistant reports these as unavailable)';
     box.appendChild(head);
     for (const e of down) {
-      const row = h('div', 'diag-row');
-      row.innerHTML = '<span></span><code></code>';
-      row.querySelector('span').textContent = `${areaName(areaOfEntity(e.entity_id)) || config.unassignedName} · ${M.shortName(e, '')}`;
+      const row = h('div', 'diag-row', '<span></span><code></code>');
+      row.querySelector('span').textContent = `${roomOf(e.entity_id)} · ${M.shortName(e, '')}`;
       row.querySelector('code').textContent = e.entity_id;
       box.appendChild(row);
     }
@@ -663,18 +794,10 @@ function renderDiagnostics(el) {
 }
 
 function applyWallpaper(name) {
-  const custom = name && !WALLPAPERS.includes(name);
-  WALLPAPERS.forEach((w) => document.body.classList.remove(`wp-${w}`));
-  if (custom) {
-    document.body.style.setProperty('--wallpaper-image', `url("${name}")`);
-    document.body.classList.add('wp-custom');
-  } else {
-    document.body.classList.remove('wp-custom');
-    document.body.classList.add(`wp-${name || 'sunrise'}`);
-  }
+  const wp = name || 'starlight';
+  $('.wallpaper').style.background = wallpaperCss(wp);
+  document.body.classList.toggle('light-wp', isLightWallpaper(wp));
 }
-
-/* ---------------- startup ---------------- */
 
 function showStatus(message, { error = false, action = null } = {}) {
   const el = $('#status');
@@ -692,6 +815,29 @@ function showStatus(message, { error = false, action = null } = {}) {
     el.appendChild(b);
   }
 }
+
+/* ---------------- idle & chrome ---------------- */
+
+let lastTouch = Date.now();
+let chromeTimer = null;
+function touched() {
+  lastTouch = Date.now();
+  document.body.classList.add('show-chrome');
+  clearTimeout(chromeTimer);
+  chromeTimer = setTimeout(() => document.body.classList.remove('show-chrome'), 5000);
+}
+
+function checkIdle() {
+  if (!config.idleSeconds) return;
+  if (Date.now() - lastTouch < config.idleSeconds * 1000) return;
+  const start = store.pages.findIndex((p) => p.id === config.startFace || p.type === config.startFace);
+  if (start !== -1 && start !== store.pageIndex) {
+    closeSheet();
+    goToPage(start);
+  }
+}
+
+/* ---------------- startup ---------------- */
 
 async function loadEverything() {
   const conn = store.conn;
@@ -719,20 +865,26 @@ async function start() {
   const settings = loadSettings();
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ state, call, name: (e) => M.shortName(e, areaName(areaOfEntity(e.entity_id))), areaName: (id) => areaName(areaOfEntity(id)), url, cameraUrl });
+  initSheet({ state, call, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => roomOf(id), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
-  $('#menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
-  $('#nav-scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
-
-  try { store.view = JSON.parse(sessionStorage.getItem('hd.view')) || { type: 'home' }; } catch { /* ignore */ }
+  $('#rooms-btn').addEventListener('click', openRooms);
+  const pager = $('#pager');
+  pager.addEventListener('scroll', () => {
+    const i = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
+    if (i !== store.pageIndex) setPageIndex(i);
+  }, { passive: true });
+  window.addEventListener('resize', layout);
+  document.addEventListener('pointerdown', touched, { capture: true, passive: true });
+  layout();
+  setInterval(tickClock, 1000);
+  setInterval(checkIdle, 5000);
 
   const demo = new URLSearchParams(location.search).has('demo') || settings.demo || config.demo;
   showStatus('Connecting to Home Assistant…');
   try {
     if (demo) {
       store.conn = new DemoConnection();
-      store.hassUrl = '';
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);
@@ -740,42 +892,32 @@ async function start() {
       store.conn = new HAConnection(auth.hassUrl, auth.getToken);
       await store.conn.connect();
       store.conn.addEventListener('disconnected', () => showStatus('Reconnecting…'));
-      store.conn.addEventListener('reconnected', async () => {
-        showStatus('');
-        await loadEverything();
-      });
+      store.conn.addEventListener('reconnected', async () => { showStatus(''); await loadEverything(); });
     }
     await loadEverything();
     showStatus('');
   } catch (err) {
     console.error(err);
-    const hint = err.code === 'auth_invalid'
-      ? 'Home Assistant rejected the login.'
+    const hint = err.code === 'auth_invalid' ? 'Home Assistant rejected the login.'
       : `Couldn't reach Home Assistant${store.hassUrl ? ` at ${store.hassUrl}` : ''}.`;
     showStatus(hint, { error: true, action: { label: 'Settings', run: openSettings } });
-    $('#content').innerHTML = '';
-    const help = h('div', 'empty');
-    help.innerHTML = 'Open <b>Settings</b> to set your Home Assistant URL or access token, or try <a href="?demo">demo mode</a>.';
-    $('#content').appendChild(help);
+    store.pages = [{ id: 'clock', type: 'clock', label: 'Clock' }];
+    $('#pager').innerHTML = '';
+    $('#pager').appendChild(renderPage(store.pages[0]));
+    tickClock();
   }
 
-  // iPad sleeps a lot: when it wakes, make sure the socket is still alive.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !store.conn) return;
-    try {
-      await store.conn.ping();
-    } catch {
-      store.conn.reconnectNow();
-    }
+    try { await store.conn.ping(); } catch { store.conn.reconnectNow(); }
     keepAwake();
   });
   keepAwake();
 }
 
-let wakeLock = null;
 async function keepAwake() {
   if (!config.keepScreenOn || !('wakeLock' in navigator) || document.hidden) return;
-  try { wakeLock = await navigator.wakeLock.request('screen'); } catch { wakeLock = null; }
+  try { await navigator.wakeLock.request('screen'); } catch { /* not allowed */ }
 }
 
 start();

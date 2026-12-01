@@ -3,27 +3,48 @@
 // Tokens are entered in the dashboard's Settings (••• button) and stay on the iPad.
 
 window.DASHBOARD_CONFIG = {
-  // Name shown at the top, like "My Home" in Apple Home.
+  // Name of the home page.
   title: 'My Home',
 
   // Leave empty when the dashboard is served by Home Assistant itself
   // (/local/home-dashboard/). Otherwise e.g. 'http://homeassistant.local:8123'.
   hassUrl: '',
 
-  // 'sunrise' | 'ocean' | 'dusk' | 'forest' | 'graphite', or an image URL
+  // 'starlight' | 'silver' | 'sage' | 'rose' | 'spacegray', or an image URL
   // such as '/local/home-dashboard/wallpaper.jpg'.
-  wallpaper: 'sunrise',
+  wallpaper: 'starlight',
 
-  // Shown first on the home screen. Entity IDs, in order.
+  // Photos for the clock face (like a picture frame). Image URLs, e.g.
+  // '/local/photos/beach.jpg'. Leave empty to show the wallpaper.
+  photos: [],
+  photoSeconds: 60,
+
+  // The faces you swipe between, in order: 'clock', 'home', 'rooms' (one per room), 'cameras'.
+  faces: ['clock', 'home', 'rooms', 'cameras'],
+
+  // Face to return to after no one has touched the screen for idleSeconds (0 = never).
+  startFace: 'clock',
+  idleSeconds: 120,
+
+  // null = follow the iPad's 12/24-hour setting.
+  clock24h: null,
+
+  // Tiles on the home face, in order. Leave empty to pick automatically
+  // (thermostat, clock, camera, weather, scenes, then lights, locks…).
   favorites: [
-    // 'light.living_room_ceiling',
+    // 'scene.good_morning',
     // 'lock.front_door',
+    // 'light.entryway',
   ],
+
+  // Which thermostat gets the big tile on the home face (default: the first one found).
+  primaryThermostat: null,
+
+  // Which weather entity to show (default: the first one found).
+  weatherEntity: null,
 
   // Room order (area IDs from Settings › Areas). Unlisted rooms follow alphabetically.
-  areaOrder: [
-    // 'living_room', 'kitchen', 'bedroom',
-  ],
+  areaOrder: [],
 
   // Entities and rooms you never want to see.
   hiddenEntities: [],
@@ -32,7 +53,6 @@ window.DASHBOARD_CONFIG = {
   // Entities that wouldn't normally get a tile (e.g. a power sensor) but you want anyway.
   extraEntities: [],
 
-  // Show camera snapshots on the home screen.
   showCameras: true,
 
   // Keep the iPad screen on while the dashboard is open (wall-mounted iPads).

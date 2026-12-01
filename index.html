@@ -19,29 +19,16 @@
 <body>
   <div class="wallpaper" aria-hidden="true"></div>
 
-  <div class="layout">
-    <aside class="sidebar glass-strong">
-      <div class="sidebar-head">Home</div>
-      <nav id="nav"></nav>
-    </aside>
-    <div id="nav-scrim"></div>
+  <main id="pager"></main>
 
-    <main id="scroller">
-      <header class="topbar">
-        <button id="menu-btn" class="icon-btn glass" aria-label="Rooms"><i class="mdi mdi-dock-left"></i></button>
-        <div class="titles">
-          <h1 id="page-title">Home</h1>
-          <div id="page-subtitle"></div>
-        </div>
-        <span class="demo-badge">Demo</span>
-        <button id="settings-btn" class="icon-btn glass" aria-label="Settings"><i class="mdi mdi-dots-horizontal"></i></button>
-      </header>
-
-      <div id="status" hidden></div>
-      <div id="chips" class="chips"></div>
-      <div id="content"></div>
-    </main>
+  <div id="chrome">
+    <button id="rooms-btn" class="chrome-btn" aria-label="Rooms"><i class="mdi mdi-view-grid-outline"></i></button>
+    <span class="demo-badge">Demo</span>
+    <button id="settings-btn" class="chrome-btn" aria-label="Settings"><i class="mdi mdi-dots-horizontal"></i></button>
   </div>
+
+  <nav id="dots" aria-label="Pages"></nav>
+  <div id="status" hidden></div>
 
   <script type="module" src="js/app.js"></script>
 </body>

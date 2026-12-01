@@ -1,13 +1,13 @@
 # home-dashboard
 
-A Home Assistant dashboard for iPad that looks and works like Apple's Home app:
-frosted-glass tiles on a blurred wallpaper, category buttons (Climate, Lights,
-Security, Speakers & TVs, Water), a sidebar of rooms, and full-screen controls
-with the big pill slider and thermostat dial.
+A Home Assistant dashboard for iPad styled after **Apple HomeView**: big
+liquid-glass tiles over abstract 3D wallpapers, a giant thermostat tile with
+∨ ∧ arrows, an analog clock tile, a glass-digit clock face, and swipeable
+faces for your home, each room, and your cameras.
 
-![Home screen](docs/screenshot.jpg)
+![Home face](docs/screenshot.jpg)
 
-![Thermostat controls](docs/thermostat.jpg)
+![Clock face](docs/clock.jpg)
 
 It's a plain web app (HTML, CSS and JavaScript) with no build step and no
 add-ons to install. Home Assistant hosts it from its `www` folder, and it reads
@@ -58,14 +58,26 @@ To update later: `cd /config/www/home-dashboard && git pull`.
 
 ## Using it
 
+The screen is a row of **faces** you swipe between, like HomeView:
+
+1. **Clock**: giant glass digits over the wallpaper (or your photos), with the date and weather.
+2. **Home**: the big thermostat, an analog clock, a camera, weather, scenes and
+   your most-used accessories, sized to fill exactly one screen.
+3. **One face per room**, with every accessory in that room.
+4. **Cameras**: up to nine live snapshots.
+
 | Action | What happens |
 | --- | --- |
-| Tap a tile's **icon** | Turns it on/off (lights, switches, fans, blinds, media) |
-| Tap a tile's **name** | Opens its full controls (brightness, colour, position, thermostat, volume…) |
-| **Long-press** a tile | Also opens full controls |
-| Tap a **category** button | Shows only that category, grouped by room |
-| Tap a **room name** | Opens that room |
-| **•••** (top right) | Settings: server address, token, wallpaper, demo mode |
+| **Swipe** left/right, or tap the dots | Move between faces |
+| **Tap** a tile | Turns it on/off (lights, switches, fans, blinds, media, scenes) |
+| **Long-press** a tile | Opens its full controls (brightness, colour, position, volume…) |
+| **∨ ∧** on the thermostat | Lower/raise the temperature; tap the number for full controls |
+| Tap the **clock face** | Goes to the Home face |
+| Touch the screen, then **⊞** (top right) | Jump straight to any room |
+| Touch the screen, then **•••** | Settings: server address, token, wallpaper, demo mode |
+
+After two minutes without a touch it drifts back to the clock face (change
+`startFace` / `idleSeconds` in `config.js`).
 
 Locks and thermostats always open their controls instead of toggling straight
 away, so the front door can't be unlocked by a stray tap.
@@ -82,16 +94,21 @@ Edit `config.js`. Everything is optional:
 
 ```js
 window.DASHBOARD_CONFIG = {
-  title: 'My Home',
-  wallpaper: 'sunrise',            // sunrise | ocean | dusk | forest | graphite | an image URL
-  favorites: ['light.living_room_ceiling', 'lock.front_door'],
+  wallpaper: 'starlight',          // starlight | silver | sage | rose | spacegray | an image URL
+  photos: ['/local/photos/beach.jpg'],  // picture-frame photos behind the clock
+  faces: ['clock', 'home', 'rooms', 'cameras'],
+  startFace: 'clock',              // where it returns when idle
+  idleSeconds: 120,
+  favorites: ['scene.good_morning', 'lock.front_door', 'light.entryway'],
+  primaryThermostat: 'climate.living_room',
   areaOrder: ['living_room', 'kitchen', 'bedroom'],
   hiddenEntities: ['switch.some_helper'],
-  hiddenAreas: ['garage'],
-  extraEntities: ['sensor.power_usage'],
   keepScreenOn: true,              // for a wall-mounted iPad
 };
 ```
+
+`favorites` sets exactly which tiles are on the Home face. Without it, the face
+picks them for you.
 
 To use your own wallpaper, put the image in the folder and set
 `wallpaper: '/local/home-dashboard/my-wallpaper.jpg'`.
@@ -106,8 +123,8 @@ Tips:
 ## "No Response" on tiles
 
 That's Home Assistant saying the device is **unavailable**: the dashboard shows
-exactly what Home Assistant reports. Tap the "accessories not responding" line
-under the title (or open **•••**) to see which ones, with their entity IDs.
+exactly what Home Assistant reports. Open **•••** → Settings to see which
+ones, with their entity IDs.
 Then in Home Assistant check **Settings → Devices & services** for an
 integration showing an error, or a device that's offline or out of battery.
 
@@ -135,8 +152,9 @@ Assistant.
 ```
 index.html          page shell
 config.js           your settings
-css/style.css       the Apple Home look
-js/app.js           layout, tiles, rooms, categories
+css/style.css       the HomeView look (liquid glass tiles, clock face)
+js/app.js           faces, tiles, rooms, clock
+js/wallpaper.js     the abstract 3D wallpapers
 js/sheet.js         full-screen controls (slider, dial, media, camera)
 js/model.js         icons, colours and status text for each device type
 js/ha.js            Home Assistant connection and sign-in
@@ -144,5 +162,5 @@ js/demo.js          pretend home for ?demo
 vendor/mdi/         Material Design Icons (bundled, works offline)
 ```
 
-This project isn't affiliated with Apple. It recreates the general look of
-the Home app; the icons are Material Design Icons, the same set Home Assistant uses.
+This project isn't affiliated with Apple. It is inspired by the general look of
+HomeView and the Home app; the icons are Material Design Icons, the same set Home Assistant uses.

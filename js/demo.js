@@ -75,6 +75,8 @@ const ENTITIES = [
   e('cover.garage_door', 'closed', { friendly_name: 'Garage Door', device_class: 'garage', supported_features: 3 }, 'garden'),
   e('camera.backyard', 'idle', { friendly_name: 'Backyard Camera', entity_picture: cameraImage('Backyard', 140) }, 'garden'),
 
+  e('weather.home', 'partlycloudy', { friendly_name: 'Home', temperature: 18, temperature_unit: '°C', humidity: 62 }, null),
+
   // Scenes
   e('scene.good_morning', '2026-01-01T07:00:00', { friendly_name: 'Good Morning', icon: 'mdi:weather-sunset-up' }, null),
   e('scene.arrive_home', '2026-01-01T07:00:00', { friendly_name: 'Arrive Home', icon: 'mdi:home-import-outline' }, null),
