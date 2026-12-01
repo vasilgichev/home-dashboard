@@ -96,7 +96,7 @@ const ENTITIES = [
 // Shown as one thermostat (like config.thermostatGroups).
 export const DEMO_GROUPS = [
   { name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'] },
-  { name: 'Bedroom', entities: ['climate.bedroom_big', 'climate.bedroom_small'] },
+  { name: 'Bedroom', small: true, entities: ['climate.bedroom_big', 'climate.bedroom_small'] },
 ];
 
 export class DemoConnection extends EventTarget {

@@ -424,8 +424,8 @@ const oneDecimal = (t) => {
 function thermostatTile(e, { compact = false } = {}) {
   const id = e.entity_id;
   const group = isGroup(id);
-  if (group) compact = false; // needs the room for everyone's readings
-  const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}${group ? ' group' : ''}`);
+  if (group && !groupConfig(id).small) compact = false; // needs the room for everyone's readings
+  const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}${group ? (compact ? ' duo' : ' group') : ''}`);
   el.dataset.kind = 'thermo';
   el.dataset.entity = id;
   if (compact) el.dataset.compact = '1';
@@ -437,7 +437,7 @@ function thermostatTile(e, { compact = false } = {}) {
       <div class="th-now"><b></b><span></span></div>
       <button class="th-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button>
     </div>`;
-  if (group) {
+  if (group && !compact) {
     // ∨  target  ∧ on one line, then a column of readings per thermostat.
     const row = el.querySelector('.th-row');
     row.querySelector('.th-now').replaceWith(el.querySelector('.th-temp'));
@@ -498,15 +498,24 @@ function paintThermo(el, e) {
 
   el.querySelector('.t-name').textContent = thermostatTitle(e);
   el.querySelector('.th-mode').className = `mdi th-mode ${cooling ? 'mdi-snowflake' : 'mdi-fire'}`;
-  if (isGroup(e.entity_id)) { paintGroup(el, e, target); return; }
+  const group = isGroup(e.entity_id);
+  if (group && !el.dataset.compact) { paintGroup(el, e, target); return; }
   // Big number: the temperature you've asked for (as before).
-  el.querySelector('.th-temp').textContent = down ? '–' : target != null && !off ? bigTemp(target) : off ? 'Off' : bigTemp(cur);
+  const big = el.querySelector('.th-temp');
+  const range = group && a.mixed && el._pending == null;
+  big.textContent = down ? '–' : range && !off ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : target != null && !off ? bigTemp(target) : off ? 'Off' : bigTemp(cur);
+  big.classList.toggle('long', big.textContent.length > 4);
   // Pill: what the room is right now, plus humidity.
   const hum = humidityFor(e);
   const now = el.querySelector('.th-now');
   if (down) {
     now.querySelector('b').textContent = 'No Response';
     now.querySelector('span').textContent = '';
+  } else if (group) {
+    // Small group tile: each one's own temperature, side by side.
+    const [first, ...rest] = groupReadings(e.entity_id).map((m) => m.temp);
+    now.querySelector('b').textContent = first;
+    now.querySelector('span').textContent = rest.join(' ');
   } else {
     now.querySelector('b').textContent = cur != null ? `${el.dataset.compact ? '' : 'Now '}${oneDecimal(cur)}°` : '–';
     now.querySelector('span').textContent = hum != null ? `${hum}%` : '';
