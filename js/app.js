@@ -1019,7 +1019,7 @@ async function start() {
   const settings = loadSettings();
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ state, call, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => roomOf(id), url, cameraUrl });
+  initSheet({ state, call, humidity: humidityFor, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => roomOf(id), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
   $('#rooms-btn').addEventListener('click', openRooms);
