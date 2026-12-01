@@ -95,7 +95,9 @@ window.DASHBOARD_CONFIG = {
   areaOrder: [],
 
   // Entities and rooms you never want to see.
-  hiddenEntities: [],
+  hiddenEntities: [
+    'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
+  ],
   hiddenAreas: [],
 
   // Entities that wouldn't normally get a tile (e.g. a power sensor) but you want anyway.
