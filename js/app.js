@@ -182,6 +182,9 @@ function groupReadings(id) {
   });
 }
 
+/** Thermostats sharing the group's small tile, each with its own controls. */
+const groupCompanions = (id) => (groupConfig(id).small && groupConfig(id).with || []).map((c) => store.states[c]).filter((e) => visible(e));
+
 function refreshGroup(id) {
   tileEls.get(id)?.forEach(paint);
   updateSheet(id);
@@ -365,6 +368,8 @@ function accessoryTile(e, { showRoom }) {
   return el;
 }
 
+const tileName = (e) => (isGroup(e.entity_id) ? e.attributes.friendly_name : M.shortName(e, roomOf(e.entity_id)));
+
 function paintAcc(el, e) {
   if (!e) return;
   const domain = M.domainOf(e.entity_id);
@@ -382,7 +387,7 @@ function paintAcc(el, e) {
     icon.className = 't-icon';
     icon.innerHTML = `<i class="mdi ${M.iconFor(e)}"></i>`;
   }
-  el.querySelector('.t-name').textContent = M.shortName(e, roomOf(e.entity_id));
+  el.querySelector('.t-name').textContent = tileName(e);
   const room = roomOf(e.entity_id);
   const st = M.stateText(e);
   el.querySelector('.t-sub').textContent = down ? 'No Response'
@@ -421,11 +426,12 @@ const oneDecimal = (t) => {
  *   ∨   [ 21.4°  23% ]   ∧      ← current temperature + humidity
  * Compact = one square (Climate face); otherwise 2×2 (Home face).
  */
-function thermostatTile(e, { compact = false } = {}) {
+function thermostatTile(e, { compact = false, part = false } = {}) {
   const id = e.entity_id;
   const group = isGroup(id);
+  if (compact && !part && group && groupCompanions(id).length) return stackedTile(e);
   if (group && !groupConfig(id).small) compact = false; // needs the room for everyone's readings
-  const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}${group ? (compact ? ' duo' : ' group') : ''}`);
+  const el = h('div', `${part ? 'th-part' : 'tile glass'} thermo ${compact ? 'compact' : 'span2'}${group ? (compact ? ' duo' : ' group') : ''}`);
   el.dataset.kind = 'thermo';
   el.dataset.entity = id;
   if (compact) el.dataset.compact = '1';
@@ -462,6 +468,13 @@ function thermostatTile(e, { compact = false } = {}) {
   bindPress(el, { onTap: () => openSheet(id), onLong: () => openSheet(id) });
   paint(el);
   track(id, el);
+  return el;
+}
+
+/** One small square, split: the group on top, its companions below, each with its own arrows. */
+function stackedTile(e) {
+  const el = h('div', 'tile glass th-stack');
+  [e, ...groupCompanions(e.entity_id)].forEach((x) => el.appendChild(thermostatTile(x, { compact: true, part: true })));
   return el;
 }
 
@@ -725,7 +738,8 @@ function categoryTiles(cat) {
     const groupRank = (e) => (groupIds().indexOf(e.entity_id) + 1 || 999);
     const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate')
       .sort((a, b) => groupRank(a) - groupRank(b)); // the big tiles first, in config order
-    thermos.forEach((e) => out.push(thermostatTile(e, { compact: true })));
+    const inStack = new Set(thermos.filter((e) => isGroup(e.entity_id)).flatMap((e) => groupCompanions(e.entity_id).map((c) => c.entity_id)));
+    thermos.filter((e) => !inStack.has(e.entity_id)).forEach((e) => out.push(thermostatTile(e, { compact: true })));
     list.filter((e) => M.domainOf(e.entity_id) !== 'climate').forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
     const covered = new Set(thermos.flatMap((e) => (isGroup(e.entity_id) ? groupMembers(e.entity_id) : [e]))
       .map((e) => areaOfEntity(e.entity_id) || '__none'));
@@ -1277,7 +1291,7 @@ async function start() {
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   if (settings.idleSeconds != null) config.idleSeconds = settings.idleSeconds;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ state, call, humidity: humidityFor, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) ? groupReadings(id) : null), url, cameraUrl });
+  initSheet({ state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) ? groupReadings(id) : null), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
   $('#rooms-btn').addEventListener('click', openRooms);

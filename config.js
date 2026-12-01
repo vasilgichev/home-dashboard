@@ -46,9 +46,15 @@ window.DASHBOARD_CONFIG = {
   // Thermostats that heat one big room: a single tile sets them all to the same
   // temperature and shows each one's own temperature and humidity.
   // small: true = the normal small square, with just the temperatures (best for two).
+  // with: thermostats that share that small square but keep their own arrows.
   thermostatGroups: [
     { name: 'Living Area', entities: ['climate.ufh_thermostat_3', 'climate.ufh_thermostat_2', 'climate.ufh_thermostat'] },
-    { name: 'Master Bedroom', small: true, entities: ['climate.radiator_mb_big', 'climate.radiator_thermostat_ii_m_9'] },
+    {
+      name: 'Master Bedroom',
+      small: true,
+      entities: ['climate.radiator_mb_big', 'climate.radiator_thermostat_ii_m_9'],
+      with: ['climate.radiator_thermostat_ii_m_8'], // Master Bathroom
+    },
   ],
 
   // Which weather entity to show (default: the first one found).

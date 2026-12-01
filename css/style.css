@@ -860,3 +860,31 @@ button {
   opacity: 1;
 }
 .thermo.duo .th-now span:not(:empty) { margin-left: 4px; padding-left: 4px; border-left: 1px solid rgba(255, 255, 255, 0.4); }
+
+/* A small square split between a group and its companions, each with its own arrows. */
+.tile.th-stack { display: flex; flex-direction: column; }
+.th-part {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto;
+  grid-template-areas: "name name name" "down temp up" "down now up";
+  justify-items: center;
+  align-items: center;
+}
+.th-part.thermo.compact { padding: calc(var(--cell) * 0.04) calc(var(--cell) * 0.03); }
+.th-part + .th-part { border-top: 1px solid rgba(255, 255, 255, 0.28); }
+.th-part.tinted { background: linear-gradient(165deg, color-mix(in srgb, var(--temp) 24%, transparent), color-mix(in srgb, var(--temp) 6%, transparent)); }
+.th-part .th-row { display: contents; }
+.th-part .th-top { grid-area: name; max-width: 100%; padding: 0 8px; }
+.th-part .th-top .t-name { font-size: clamp(10px, calc(var(--cell) * 0.075), 15px); }
+.th-part .th-top .th-mode { font-size: clamp(10px, calc(var(--cell) * 0.075), 15px); }
+.th-part.thermo.compact .th-temp { grid-area: temp; font-size: calc(var(--cell) * 0.2); }
+.th-part.thermo.compact .th-temp.long { font-size: calc(var(--cell) * 0.11); }
+.th-temp.long { white-space: nowrap; }
+.th-part.thermo .th-now { grid-area: now; padding: 1px 7px; }
+.th-part.thermo .th-now b, .th-part.thermo .th-now span { font-size: clamp(10px, calc(var(--cell) * 0.068), 14px); }
+.th-part.thermo.compact .th-btn { width: calc(var(--cell) * 0.24); height: 100%; border-radius: calc(var(--cell) * 0.08); }
+.th-part .th-btn[data-dir="-1"] { grid-area: down; }
+.th-part .th-btn[data-dir="1"] { grid-area: up; }
+.th-part.pressed { background-color: rgba(255, 255, 255, 0.12); }
