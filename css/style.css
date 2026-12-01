@@ -959,3 +959,5 @@ button {
 .g-cam.down.ready i { display: grid; }
 .g-cam.down img { opacity: 0.25; }
 .g-cam .live-dot { position: absolute; top: 10px; left: 10px; }
+
+.chrome-btn[hidden] { display: none; }

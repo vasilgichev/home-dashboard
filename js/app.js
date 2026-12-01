@@ -1416,6 +1416,28 @@ async function loadEverything() {
   render();
 }
 
+/**
+ * A full-screen button for when this is open in a browser. Opened from the Home Screen
+ * it is full screen already, so there is no button.
+ */
+function setupFullscreen() {
+  const manifest = $('link[rel="manifest"]');
+  if (manifest) manifest.href = `manifest.json${v}`; // not a month-old cached one
+  const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const root = document.documentElement;
+  const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (installed || !enter) return;
+  const b = h('button', 'chrome-btn', '<i class="mdi mdi-fullscreen"></i>');
+  b.setAttribute('aria-label', 'Full screen');
+  b.addEventListener('click', async () => {
+    try { await enter.call(root); } catch (err) { toast(`Full screen isn't available: ${err.message}`); }
+  });
+  const sync = () => { b.hidden = !!(document.fullscreenElement || document.webkitFullscreenElement); layout(); };
+  document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
+  $('#chrome').prepend(b);
+}
+
 async function start() {
   const settings = loadSettings();
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
@@ -1424,6 +1446,7 @@ async function start() {
   initSheet({ state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) && groupConfig(id).entities.length > 1 ? groupReadings(id) : null), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
+  setupFullscreen();
   $('#rooms-btn').addEventListener('click', openRooms);
   const pager = $('#pager');
   pager.addEventListener('scroll', () => {
