@@ -110,6 +110,9 @@ window.DASHBOARD_CONFIG = {
   idleSeconds: 120,
   favorites: ['scene.good_morning', 'lock.front_door', 'light.entryway'],
   primaryThermostat: 'climate.living_room',
+  thermostatGroups: [               // several thermostats as one tile
+    { name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen'] },
+  ],
   areaOrder: ['living_room', 'kitchen', 'bedroom'],
   hiddenEntities: ['switch.some_helper'],
   keepScreenOn: true,              // for a wall-mounted iPad

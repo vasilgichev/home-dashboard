@@ -4,6 +4,7 @@
 const AREAS = [
   { area_id: 'living_room', name: 'Living Room' },
   { area_id: 'kitchen', name: 'Kitchen' },
+  { area_id: 'family_room', name: 'Family Room' },
   { area_id: 'bedroom', name: 'Bedroom' },
   { area_id: 'office', name: 'Office' },
   { area_id: 'entrance', name: 'Entrance' },
@@ -48,6 +49,12 @@ const ENTITIES = [
   e('binary_sensor.kitchen_leak', 'off', { friendly_name: 'Kitchen Leak Sensor', device_class: 'moisture' }, 'kitchen'),
   e('sensor.kitchen_temperature', '21.8', { friendly_name: 'Kitchen Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'kitchen'),
 
+  e('climate.kitchen', 'heat', { friendly_name: 'Kitchen Thermostat', current_temperature: 22.6, temperature: 21.5, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, current_humidity: 41 }, 'kitchen'),
+
+  // Family room
+  e('climate.family_room', 'heat', { friendly_name: 'Family Room Thermostat', current_temperature: 21.2, temperature: 21.5, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: 0.5 }, 'family_room'),
+  e('sensor.family_room_humidity', '44', { friendly_name: 'Family Room Humidity', device_class: 'humidity', unit_of_measurement: '%' }, 'family_room'),
+
   // Bedroom
   e('light.bedroom_bedside', 'on', { friendly_name: 'Bedroom Bedside Lamp', brightness: 77, color_mode: 'color_temp', supported_color_modes: ['color_temp', 'hs'] }, 'bedroom'),
   e('light.bedroom_ceiling', 'off', { friendly_name: 'Bedroom Ceiling', supported_color_modes: ['brightness'] }, 'bedroom'),
@@ -83,6 +90,9 @@ const ENTITIES = [
   e('scene.movie_night', '2026-01-01T07:00:00', { friendly_name: 'Movie Night', icon: 'mdi:movie-open-outline' }, 'living_room'),
   e('scene.good_night', '2026-01-01T07:00:00', { friendly_name: 'Good Night', icon: 'mdi:weather-night' }, null),
 ];
+
+// Shown as one thermostat (like config.thermostatGroups).
+export const DEMO_GROUPS = [{ name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'] }];
 
 export class DemoConnection extends EventTarget {
   constructor() {

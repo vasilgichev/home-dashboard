@@ -4,7 +4,7 @@
 // Pass on this file's "?v=" (see index.html) so every module updates together.
 const v = new URL(import.meta.url).search;
 const { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } = await import(`./ha.js${v}`);
-const { DemoConnection } = await import(`./demo.js${v}`);
+const { DemoConnection, DEMO_GROUPS } = await import(`./demo.js${v}`);
 const M = await import(`./model.js${v}`);
 const { initSheet, openSheet, closeSheet, updateSheet, openPanel } = await import(`./sheet.js${v}`);
 const { WALLPAPERS, wallpaperCss, isLightWallpaper } = await import(`./wallpaper.js${v}`);
@@ -22,6 +22,7 @@ const config = {
   clock24h: null,
   favorites: [],
   primaryThermostat: null,
+  thermostatGroups: [],
   weatherEntity: null,
   hiddenEntities: [],
   hiddenAreas: [],
@@ -41,6 +42,7 @@ const store = {
   states: {},
   areas: [],
   entityArea: {},
+  entityDevice: {},
   hiddenByRegistry: new Set(),
   pages: [],
   pageIndex: 0,
@@ -57,7 +59,7 @@ const h = (tag, cls, html) => {
 
 /* ---------------- data helpers ---------------- */
 
-const state = (id) => store.states[id];
+const state = (id) => (isGroup(id) ? groupState(id) : store.states[id]);
 const areaName = (areaId) => (areaId === '__none' ? config.unassignedName : store.areas.find((a) => a.area_id === areaId)?.name || '');
 const areaOfEntity = (id) => store.entityArea[id] || null;
 const roomOf = (id) => areaName(areaOfEntity(id) || '__none');
@@ -91,7 +93,98 @@ function visible(e, { includeUnavailable = false } = {}) {
 const allVisible = () => Object.values(store.states).filter((e) => visible(e));
 
 function tileEntities() {
-  return allVisible().filter((e) => config.extraEntities.includes(e.entity_id) || M.isTileEntity(e));
+  const groups = groupIds().map(groupState).filter(Boolean);
+  const grouped = new Set(groups.flatMap((g) => groupMembers(g.entity_id).map((m) => m.entity_id)));
+  return [...groups, ...allVisible().filter((e) => !grouped.has(e.entity_id)
+    && (config.extraEntities.includes(e.entity_id) || M.isTileEntity(e)))];
+}
+
+/* ---------------- thermostat groups ----------------
+   Several thermostats shown as one (config.thermostatGroups). The group looks like a
+   climate entity to the rest of the dashboard; call() passes its commands to the members. */
+
+const GROUP_PREFIX = 'climate.__group_';
+const GROUP_SETTLE_MS = 10_000;
+const groupPending = new Map(); // group id -> { temp, at }: just asked for, not yet reported by every member
+const isGroup = (id) => !!id && id.startsWith(GROUP_PREFIX);
+const groupIds = () => config.thermostatGroups.map((_, i) => GROUP_PREFIX + i);
+const groupConfig = (id) => config.thermostatGroups[Number(id.slice(GROUP_PREFIX.length))];
+const groupsWith = (id) => groupIds().filter((g) => groupConfig(g).entities.includes(id));
+const groupMembers = (id) => groupConfig(id).entities.map((m) => store.states[m]).filter((e) => visible(e));
+
+/** Members that obey a new temperature: the ones that are on (or all that respond, if none is). */
+function groupTargets(id) {
+  const live = groupMembers(id).filter((e) => e.state !== 'unavailable');
+  const on = live.filter((e) => e.state !== 'off');
+  return on.length ? on : live;
+}
+
+function groupState(id) {
+  const members = groupMembers(id);
+  if (!members.length) return null;
+  const live = members.filter((e) => e.state !== 'unavailable');
+  const on = live.filter((e) => e.state !== 'off');
+  const nums = (list, key) => list.map((e) => e.attributes[key]).filter((n) => n != null && !Number.isNaN(Number(n))).map(Number);
+  const avg = (list) => (list.length ? list.reduce((x, y) => x + y, 0) / list.length : null);
+  const targets = nums(groupTargets(id), 'temperature');
+  const step = Math.max(...nums(live, 'target_temp_step'), 0) || undefined;
+  const limit = (key, fn) => { const l = nums(live, key); return l.length ? fn(...l) : undefined; };
+  const min = limit('min_temp', Math.max);
+  const max = limit('max_temp', Math.min);
+
+  const pending = groupPending.get(id);
+  if (pending && (Date.now() - pending.at > GROUP_SETTLE_MS || targets.every((t) => t === pending.temp))) groupPending.delete(id);
+  const asked = groupPending.get(id)?.temp;
+  const mixed = asked == null && new Set(targets).size > 1;
+  const mean = avg(targets);
+  const snap = step || 0.5;
+  const temperature = asked ?? (mixed ? Math.min(max ?? 99, Math.max(min ?? 0, Math.round(mean / snap) * snap)) : targets[0] ?? null);
+  const modes = live.map((e) => e.attributes.hvac_modes || []);
+  const acting = (a) => live.some((e) => e.attributes.hvac_action === a);
+
+  return {
+    entity_id: id,
+    state: !live.length ? 'unavailable' : on.length ? on[0].state : 'off',
+    last_changed: members[0].last_changed,
+    attributes: {
+      friendly_name: groupConfig(id).name || 'Thermostats',
+      temperature,
+      mixed,
+      ...(mixed ? { target_temp_low: Math.min(...targets), target_temp_high: Math.max(...targets) } : {}),
+      current_temperature: avg(nums(live, 'current_temperature')),
+      hvac_action: acting('heating') ? 'heating' : acting('cooling') ? 'cooling' : 'idle',
+      hvac_modes: modes.length ? modes[0].filter((m) => modes.every((l) => l.includes(m))) : [],
+      min_temp: min,
+      max_temp: max,
+      target_temp_step: step,
+    },
+  };
+}
+
+/** One line per member, for the group's tile and control sheet. */
+function groupReadings(id) {
+  return groupMembers(id).map((e) => {
+    const down = e.state === 'unavailable';
+    const a = e.attributes;
+    const hum = down ? null : humidityFor(e);
+    return {
+      id: e.entity_id,
+      name: thermostatTitle(e),
+      down,
+      off: e.state === 'off',
+      heating: !down && a.hvac_action === 'heating',
+      cooling: !down && a.hvac_action === 'cooling',
+      temp: down || a.current_temperature == null ? '–' : `${oneDecimal(a.current_temperature)}°`,
+      humidity: hum != null ? `${hum}%` : '',
+      target: down ? 'No Response' : e.state === 'off' ? 'Off' : a.temperature != null ? `Set to ${M.formatTemp(a.temperature)}` : '',
+      color: down || a.current_temperature == null ? null : tempColor(a.current_temperature, (a.max_temp ?? 0) > 50),
+    };
+  });
+}
+
+function refreshGroup(id) {
+  tileEls.get(id)?.forEach(paint);
+  updateSheet(id);
 }
 
 const byName = (a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id);
@@ -166,9 +259,21 @@ function notResponding() {
 /* ---------------- actions ---------------- */
 
 async function call(domain, service, data) {
+  const id = data.entity_id;
+  if (isGroup(id)) {
+    const members = service === 'set_temperature' ? groupTargets(id) : groupMembers(id).filter((e) => e.state !== 'unavailable');
+    if (!members.length) return;
+    data = { ...data, entity_id: members.map((e) => e.entity_id) };
+    if (service === 'set_temperature') {
+      groupPending.set(id, { temp: data.temperature, at: Date.now() });
+      setTimeout(() => refreshGroup(id), GROUP_SETTLE_MS + 100);
+      refreshGroup(id);
+    }
+  }
   try {
     await store.conn.callService(domain, service, data);
   } catch (err) {
+    if (isGroup(id)) { groupPending.delete(id); refreshGroup(id); }
     toast(`Couldn't control that: ${err.message}`);
   }
 }
@@ -317,7 +422,9 @@ const oneDecimal = (t) => {
  */
 function thermostatTile(e, { compact = false } = {}) {
   const id = e.entity_id;
-  const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}`);
+  const group = isGroup(id);
+  if (group) compact = false; // needs the room for everyone's readings
+  const el = h('div', `tile glass thermo ${compact ? 'compact' : 'span2'}${group ? ' group' : ''}`);
   el.dataset.kind = 'thermo';
   el.dataset.entity = id;
   if (compact) el.dataset.compact = '1';
@@ -329,6 +436,12 @@ function thermostatTile(e, { compact = false } = {}) {
       <div class="th-now"><b></b><span></span></div>
       <button class="th-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button>
     </div>`;
+  if (group) {
+    // ∨  target  ∧ on one line, then a column of readings per thermostat.
+    const row = el.querySelector('.th-row');
+    row.querySelector('.th-now').replaceWith(el.querySelector('.th-temp'));
+    el.appendChild(h('div', 'th-members'));
+  }
   let sendTimer = null;
   el.querySelectorAll('.th-btn').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -353,6 +466,7 @@ function thermostatTile(e, { compact = false } = {}) {
 
 /** The room, since thermostats often share one name ("UFH Thermostat"). Rooms with several use each one's own name. */
 function thermostatTitle(e) {
+  if (isGroup(e.entity_id)) return e.attributes.friendly_name;
   const area = areaOfEntity(e.entity_id);
   const shared = area && Object.values(store.states).filter((x) => M.domainOf(x.entity_id) === 'climate'
     && areaOfEntity(x.entity_id) === area && visible(x)).length > 1;
@@ -383,6 +497,7 @@ function paintThermo(el, e) {
 
   el.querySelector('.t-name').textContent = thermostatTitle(e);
   el.querySelector('.th-mode').className = `mdi th-mode ${cooling ? 'mdi-snowflake' : 'mdi-fire'}`;
+  if (isGroup(e.entity_id)) { paintGroup(el, e, target); return; }
   // Big number: the temperature you've asked for (as before).
   el.querySelector('.th-temp').textContent = down ? '–' : target != null && !off ? bigTemp(target) : off ? 'Off' : bigTemp(cur);
   // Pill: what the room is right now, plus humidity.
@@ -398,13 +513,38 @@ function paintThermo(el, e) {
   el.querySelectorAll('.th-btn').forEach((b) => { b.disabled = down || off; });
 }
 
-/** Humidity for a thermostat: its own reading, or a humidity sensor in the same room. */
+function paintGroup(el, e, target) {
+  const a = e.attributes;
+  const down = e.state === 'unavailable';
+  const off = e.state === 'off';
+  const range = a.mixed && el._pending == null;
+  const temp = el.querySelector('.th-temp');
+  temp.textContent = down ? '–' : off ? 'Off' : range ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
+  temp.classList.toggle('long', temp.textContent.length > 4);
+  el.querySelectorAll('.th-btn').forEach((b) => { b.disabled = down || off; });
+  el.querySelector('.th-members').replaceChildren(...groupReadings(e.entity_id).map((m) => {
+    const col = h('div', 'th-member', '<div class="m-name"><i class="mdi"></i><span></span></div><b></b><small></small>');
+    if (m.color) col.style.setProperty('--temp', m.color);
+    col.classList.toggle('tinted', !!m.color);
+    col.classList.toggle('heating', m.heating);
+    col.classList.toggle('cooling', m.cooling);
+    col.querySelector('i').className = `mdi ${m.cooling ? 'mdi-snowflake' : 'mdi-fire'}`;
+    col.querySelector('.m-name span').textContent = m.name;
+    col.querySelector('b').textContent = m.temp;
+    col.querySelector('small').textContent = m.down ? 'No Response' : [m.humidity, m.off && !off ? 'Off' : ''].filter(Boolean).join(' · ');
+    return col;
+  }));
+}
+
+/** Humidity for a thermostat: its own reading, its device's sensor, or one in the same room. */
 function humidityFor(e) {
   if (e.attributes.current_humidity != null) return Math.round(e.attributes.current_humidity);
   const area = areaOfEntity(e.entity_id);
-  if (!area) return null;
-  const s = allVisible().find((x) => M.domainOf(x.entity_id) === 'sensor' && x.attributes.device_class === 'humidity'
-    && areaOfEntity(x.entity_id) === area && !Number.isNaN(parseFloat(x.state)));
+  const device = store.entityDevice[e.entity_id];
+  const sensors = allVisible().filter((x) => M.domainOf(x.entity_id) === 'sensor' && x.attributes.device_class === 'humidity'
+    && !Number.isNaN(parseFloat(x.state)));
+  const s = (device && sensors.find((x) => store.entityDevice[x.entity_id] === device))
+    || (area && sensors.find((x) => areaOfEntity(x.entity_id) === area));
   return s ? Math.round(parseFloat(s.state)) : null;
 }
 
@@ -572,10 +712,12 @@ function categoryTiles(cat) {
   const out = [];
   const list = categoryEntities(cat);
   if (cat === 'climate') {
-    const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate');
+    const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate')
+      .sort((a, b) => isGroup(b.entity_id) - isGroup(a.entity_id)); // the big tiles first
     thermos.forEach((e) => out.push(thermostatTile(e, { compact: true })));
     list.filter((e) => M.domainOf(e.entity_id) !== 'climate').forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
-    const covered = new Set(thermos.map((e) => areaOfEntity(e.entity_id) || '__none'));
+    const covered = new Set(thermos.flatMap((e) => (isGroup(e.entity_id) ? groupMembers(e.entity_id) : [e]))
+      .map((e) => areaOfEntity(e.entity_id) || '__none'));
     climateSensorAreas().filter((a) => !covered.has(a)).forEach((a) => out.push(roomClimateTile(a)));
     return out;
   }
@@ -635,7 +777,8 @@ function paintAllOff(el) {
 }
 
 function primaryThermostat() {
-  if (config.primaryThermostat && state(config.primaryThermostat)) return state(config.primaryThermostat);
+  const chosen = config.primaryThermostat && state(config.primaryThermostat);
+  if (chosen) return state(groupsWith(config.primaryThermostat)[0]) || chosen;
   const all = tileEntities().filter((e) => M.domainOf(e.entity_id) === 'climate');
   return all.find((e) => e.state !== 'unavailable') || all[0] || null;
 }
@@ -660,7 +803,7 @@ function homeTiles() {
   let free = Math.max(0, store.capacity - used);
   scenes().slice(0, Math.min(2, free)).forEach((s) => { out.push(sceneTile(s)); free -= 1; });
   tileEntities()
-    .filter((e) => e !== thermo && e.state !== 'unavailable')
+    .filter((e) => e.entity_id !== thermo?.entity_id && e.state !== 'unavailable')
     .filter((e) => ['lock', 'light', 'cover', 'fan', 'switch', 'media_player', 'valve', 'climate'].includes(M.domainOf(e.entity_id)))
     .sort(byImportance)
     .slice(0, free)
@@ -891,6 +1034,7 @@ function onStateChanged(event) {
   if (!known || !next) { render(); return; }
   tileEls.get(id)?.forEach(paint);
   updateSheet(id);
+  groupsWith(id).forEach(refreshGroup);
   queueRefresh();
 }
 
@@ -1077,12 +1221,19 @@ async function loadRegistries({ strict = false } = {}) {
   store.areas = areas.map((a) => ({ area_id: a.area_id, name: a.name }));
   const deviceArea = Object.fromEntries(devices.map((d) => [d.id, d.area_id]));
   store.entityArea = {};
+  store.entityDevice = {};
   store.hiddenByRegistry = new Set();
   for (const r of registry) {
     const area = r.area_id || (r.device_id ? deviceArea[r.device_id] : null);
     if (area) store.entityArea[r.entity_id] = area;
+    if (r.device_id) store.entityDevice[r.entity_id] = r.device_id;
     if (r.hidden_by || r.disabled_by || r.entity_category) store.hiddenByRegistry.add(r.entity_id);
   }
+  // A group belongs to its first member's room.
+  groupIds().forEach((g) => {
+    const area = store.entityArea[groupConfig(g).entities[0]];
+    if (area) store.entityArea[g] = area;
+  });
 }
 
 // When rooms are added/renamed or a device is moved to another room in Home Assistant,
@@ -1115,7 +1266,7 @@ async function start() {
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   if (settings.idleSeconds != null) config.idleSeconds = settings.idleSeconds;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ state, call, humidity: humidityFor, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => roomOf(id), url, cameraUrl });
+  initSheet({ state, call, humidity: humidityFor, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) ? groupReadings(id) : null), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
   $('#rooms-btn').addEventListener('click', openRooms);
@@ -1141,6 +1292,7 @@ async function start() {
   try {
     if (demo) {
       store.conn = new DemoConnection();
+      config.thermostatGroups = DEMO_GROUPS;
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);

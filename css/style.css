@@ -795,3 +795,58 @@ button {
     linear-gradient(165deg, color-mix(in srgb, var(--temp) 24%, transparent) 0%, color-mix(in srgb, var(--temp) 6%, transparent) 75%),
     linear-gradient(150deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 42%, rgba(255, 255, 255, 0.12) 100%);
 }
+
+/* ---------- Several thermostats as one tile: shared target, separate readings ---------- */
+.thermo.group .th-row { flex: 1; min-height: 0; justify-content: space-between; }
+.thermo.group .th-temp { font-size: calc(var(--cell) * 0.6); }
+.thermo.group .th-temp.long { font-size: calc(var(--cell) * 0.3); }
+.th-members { display: flex; gap: 6px; }
+.th-member {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 4px 8px;
+  border-radius: 16px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.th-member.tinted { background: color-mix(in srgb, var(--temp) 55%, rgba(0, 0, 0, 0.15)); }
+.th-member .m-name {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: clamp(10px, calc(var(--cell) * 0.07), 13px);
+  font-weight: 600;
+}
+.th-member .m-name span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-member .m-name i { display: none; flex: none; }
+.th-member.heating .m-name i, .th-member.cooling .m-name i { display: inline; }
+.th-member b { font-size: clamp(16px, calc(var(--cell) * 0.13), 24px); font-weight: 700; line-height: 1.2; }
+.th-member small { font-size: clamp(11px, calc(var(--cell) * 0.08), 15px); font-weight: 500; opacity: 0.9; white-space: nowrap; }
+
+.member-list { display: grid; gap: 8px; margin-top: 18px; }
+.member-list:empty { display: none; }
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 18px;
+  font-size: 16px;
+  text-align: left;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.14);
+}
+.member-row:active { background: rgba(255, 255, 255, 0.26); }
+.member-row i { visibility: hidden; color: #FF9F0A; font-size: 18px; }
+.member-row.active i { visibility: visible; }
+.member-row .mdi-snowflake { color: #64D2FF; }
+.member-row .mr-name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.member-row .mr-target { font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.member-row .mr-hum { min-width: 2.6em; text-align: right; color: var(--text-2); }

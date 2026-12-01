@@ -306,6 +306,7 @@ function climateControls(body, e) {
   const thumb = wrap.querySelector('.dial-thumb');
   let target = a.temperature;
   let dragging = false;
+  let changedAt = 0; // last change made here, so a late report doesn't undo it
 
   const send = throttle((t) => ctx.call('climate', 'set_temperature', { entity_id: id, temperature: t }), 600);
 
@@ -322,10 +323,10 @@ function climateControls(body, e) {
     wrap.querySelector('.dial-mode').textContent = s.state === 'off' ? 'Off'
       : s.attributes.hvac_action === 'heating' ? 'Heating'
         : s.attributes.hvac_action === 'cooling' ? 'Cooling' : M.hvacLabel(s.state);
-    wrap.querySelector('.dial-target').textContent = target == null
+    wrap.querySelector('.dial-target').textContent = target == null || (s.attributes.mixed && target === s.attributes.temperature)
       ? (s.attributes.target_temp_low != null ? `${M.formatTemp(s.attributes.target_temp_low)}–${M.formatTemp(s.attributes.target_temp_high)}` : '–')
       : M.formatTemp(target);
-    wrap.querySelector('.dial-current').textContent = s.attributes.current_temperature != null
+    wrap.querySelector('.dial-current').textContent = ctx.members(id) ? 'All thermostats' : s.attributes.current_temperature != null
       ? `Currently ${M.formatTemp(s.attributes.current_temperature)}${s.attributes.current_humidity != null ? ` · ${s.attributes.current_humidity}%` : ''}` : '';
   };
 
@@ -333,6 +334,7 @@ function climateControls(body, e) {
     if (target == null) return;
     target = Math.round(Math.min(max, Math.max(min, t)) / step) * step;
     target = Math.round(target * 10) / 10;
+    changedAt = Date.now();
     paintDial(ctx.state(id));
     if (commit) send(target);
   };
@@ -368,9 +370,26 @@ function climateControls(body, e) {
   const seg = segmented(modes, e.state, (m) => ctx.call('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: m }));
   if (modes.length) body.appendChild(seg.el);
 
+  // A group of thermostats: everyone's own readings. Tap one to control it by itself.
+  const list = h('div', 'member-list');
+  if (ctx.members(id)) body.appendChild(list);
+  const paintMembers = () => list.replaceChildren(...(ctx.members(id) || []).map((m) => {
+    const row = h('button', 'member-row', '<i class="mdi"></i><span class="mr-name"></span><span class="mr-target"></span><b></b><span class="mr-hum"></span>');
+    row.classList.toggle('active', m.heating || m.cooling);
+    row.querySelector('i').className = `mdi ${m.cooling ? 'mdi-snowflake' : 'mdi-fire'}`;
+    row.querySelector('.mr-name').textContent = m.name;
+    row.querySelector('.mr-target').textContent = m.target;
+    row.querySelector('b').textContent = m.temp;
+    row.querySelector('.mr-hum').textContent = m.humidity;
+    row.addEventListener('click', () => openSheet(m.id));
+    return row;
+  }));
+
   paintDial(e);
+  paintMembers();
   return (s) => {
-    if (!dragging) target = s.attributes.temperature;
+    paintMembers();
+    if (!dragging && Date.now() - changedAt > 1500) target = s.attributes.temperature;
     seg.set(s.state);
     paintDial(s);
   };

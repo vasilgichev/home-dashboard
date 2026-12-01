@@ -43,6 +43,12 @@ window.DASHBOARD_CONFIG = {
   // Which thermostat gets the big tile on the home face (default: the first one found).
   primaryThermostat: null,
 
+  // Thermostats that heat one big room: a single tile sets them all to the same
+  // temperature and shows each one's own temperature and humidity.
+  thermostatGroups: [
+    { name: 'Living Area', entities: ['climate.ufh_thermostat_3', 'climate.ufh_thermostat_2', 'climate.ufh_thermostat'] },
+  ],
+
   // Which weather entity to show (default: the first one found).
   weatherEntity: null,
 

@@ -190,7 +190,7 @@ export function stateText(e) {
       return { locked: 'Locked', unlocked: 'Unlocked', locking: 'Locking…', unlocking: 'Unlocking…', jammed: 'Jammed', open: 'Open', opening: 'Opening…' }[s] || titleCase(s);
     case 'climate': {
       if (s === 'off') return 'Off';
-      const target = a.temperature != null ? fmtTemp(a.temperature)
+      const target = a.temperature != null && !a.mixed ? fmtTemp(a.temperature)
         : a.target_temp_low != null ? `${fmtTemp(a.target_temp_low)}–${fmtTemp(a.target_temp_high)}` : '';
       if (a.hvac_action === 'heating') return `Heating to ${target}`;
       if (a.hvac_action === 'cooling') return `Cooling to ${target}`;
