@@ -307,10 +307,10 @@ const oneDecimal = (t) => {
 };
 
 /**
- * Thermostat tile, tinted by the room's temperature.
- *   Room                 💧 23%
- *          21.4°            ← current temperature, big
- *   ∨     [ Set 20° ]     ∧  ← target; orange with a flame while heating
+ * Thermostat tile: the usual glass with a soft tint from the room's temperature.
+ *            🔥 Room            ← flame while heating
+ *              20               ← target temperature, big
+ *   ∨   [ 21.4°  23% ]   ∧      ← current temperature + humidity
  * Compact = one square (Climate face); otherwise 2×2 (Home face).
  */
 function thermostatTile(e, { compact = false } = {}) {
@@ -320,11 +320,11 @@ function thermostatTile(e, { compact = false } = {}) {
   el.dataset.entity = id;
   if (compact) el.dataset.compact = '1';
   el.innerHTML = `
-    <div class="th-top"><div class="t-name"></div>${compact ? '' : '<div class="th-hum"></div>'}</div>
-    <div class="th-temp"></div>${compact ? '<div class="th-hum"></div>' : ''}
+    <div class="th-top"><i class="mdi th-mode"></i><div class="t-name"></div></div>
+    <div class="th-temp"></div>
     <div class="th-row">
       <button class="th-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-chevron-down"></i></button>
-      <div class="th-target"></div>
+      <div class="th-now"><b></b><span></span></div>
       <button class="th-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button>
     </div>`;
   let sendTimer = null;
@@ -371,20 +371,18 @@ function paintThermo(el, e) {
   const room = areaOfEntity(e.entity_id) ? roomOf(e.entity_id) : '';
   // Thermostats often share one name ("UFH Thermostat"), so the room is the title.
   el.querySelector('.t-name').textContent = room || M.shortName(e, room) || 'Thermostat';
+  el.querySelector('.th-mode').className = `mdi th-mode ${cooling ? 'mdi-snowflake' : 'mdi-fire'}`;
+  // Big number: the temperature you've asked for (as before).
+  el.querySelector('.th-temp').textContent = down ? '–' : target != null && !off ? bigTemp(target) : off ? 'Off' : bigTemp(cur);
+  // Pill: what the room is right now, plus humidity.
   const hum = humidityFor(e);
-  el.querySelector('.th-hum').innerHTML = hum != null && !down ? `<i class="mdi mdi-water-percent"></i>${hum}%` : '';
-  el.querySelector('.th-temp').textContent = down ? '–' : cur != null ? `${oneDecimal(cur)}°` : `${bigTemp(target)}°`;
-
-  const pill = el.querySelector('.th-target');
-  if (down) pill.textContent = 'No Response';
-  else if (off) pill.innerHTML = '<i class="mdi mdi-power"></i>Off';
-  else if (target == null) pill.textContent = M.hvacLabel(e.state);
-  else {
-    const icon = heating ? 'mdi-fire' : cooling ? 'mdi-snowflake' : '';
-    const label = el.dataset.compact ? `${bigTemp(target)}°`
-      : heating ? `Heating to ${bigTemp(target)}°` : cooling ? `Cooling to ${bigTemp(target)}°` : `Set to ${bigTemp(target)}°`;
-    pill.innerHTML = `${icon ? `<i class="mdi ${icon}"></i>` : '<span class="set">Set</span>'}${label}`;
-    if (!el.dataset.compact && !icon) pill.innerHTML = label;
+  const now = el.querySelector('.th-now');
+  if (down) {
+    now.querySelector('b').textContent = 'No Response';
+    now.querySelector('span').textContent = '';
+  } else {
+    now.querySelector('b').textContent = cur != null ? `${el.dataset.compact ? '' : 'Now '}${oneDecimal(cur)}°` : '–';
+    now.querySelector('span').textContent = hum != null ? `${hum}%` : '';
   }
   el.querySelectorAll('.th-btn').forEach((b) => { b.disabled = down || off; });
 }

@@ -746,66 +746,52 @@ button {
 .light-wp .page-head h1 { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 2px 18px rgba(0, 0, 0, 0.35); }
 .light-wp .page-sub { color: #fff; font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 12px rgba(0, 0, 0, 0.4); }
 
-/* Compact one-square thermostat (Climate face): room, temperature, ∨ reading ∧. */
-.tile.thermo.compact { padding: calc(var(--cell) * 0.08) calc(var(--cell) * 0.05) calc(var(--cell) * 0.06); }
-.thermo.compact .th-temp { font-size: calc(var(--cell) * 0.4); }
-.thermo.compact .th-row { gap: 0; }
-.thermo.compact .th-btn { width: calc(var(--cell) * 0.24); height: calc(var(--cell) * 0.24); font-size: calc(var(--cell) * 0.17); flex: none; }
-.thermo.compact .t-sub { margin-top: 0; }
-.thermo.compact .t-sub { font-size: clamp(12px, calc(var(--cell) * 0.08), 15px); padding: 0 2px; }
 
 .settings select { -webkit-appearance: none; appearance: none; }
 .settings select option { color: #1c1c1e; }
 
-/* ---------- Thermostat tiles (redesigned): colour by temperature, current temp big ---------- */
+/* ---------- Thermostat tiles: glass like before, a soft temperature tint ----------
+   Room (flame while heating) · big target · ∨ [ current temp · humidity ] ∧        */
 .tile.thermo { display: flex; flex-direction: column; }
-.th-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-.th-top .t-name { min-width: 0; -webkit-line-clamp: 1; text-align: left; }
-.th-hum { flex: none; display: inline-flex; align-items: center; font-size: clamp(12px, calc(var(--cell) * 0.08), 16px); font-weight: 600; }
-.th-hum:empty { display: none; }
-.th-hum i { font-size: 1.15em; color: #8fdcff; }
-.tile.thermo .th-temp { font-weight: 600; letter-spacing: -0.035em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
-.tile.thermo.compact .th-temp { font-size: calc(var(--cell) * 0.33); }
-.tile.thermo.span2 .th-temp { font-size: calc(var(--cell) * 0.62); }
-.tile.thermo.span2 .th-top .t-name { font-size: clamp(16px, calc(var(--cell) * 0.12), 22px); }
-.tile.thermo.span2 .th-hum { font-size: clamp(14px, calc(var(--cell) * 0.1), 19px); }
-.th-row { justify-content: space-between; }
-.th-target {
+.th-top { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; }
+.th-top .t-name { min-width: 0; -webkit-line-clamp: 1; }
+.th-mode { display: none; font-size: 1.05em; }
+.thermo.heating .th-mode { display: inline; color: #FF9F0A; }
+.thermo.cooling .th-mode { display: inline; color: #64D2FF; }
+.thermo.compact { padding: calc(var(--cell) * 0.08) calc(var(--cell) * 0.04) calc(var(--cell) * 0.06); }
+.thermo.compact .th-temp { font-size: calc(var(--cell) * 0.4); }
+.thermo.span2 .th-top { font-size: clamp(16px, calc(var(--cell) * 0.12), 22px); }
+.thermo.span2 .th-top .t-name { font-size: inherit; }
+.thermo .th-row { justify-content: space-between; gap: 0; }
+.thermo.compact .th-btn { width: calc(var(--cell) * 0.2); height: calc(var(--cell) * 0.24); font-size: calc(var(--cell) * 0.16); flex: none; }
+.thermo.pending .th-temp { text-shadow: 0 0 18px rgba(255, 255, 255, 0.6); }
+
+/* Current reading: a solid little pill so it's easy to spot, coloured by temperature. */
+.th-now {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
-  padding: 4px 10px;
+  padding: 4px 9px;
   border-radius: 99px;
-  font-size: clamp(13px, calc(var(--cell) * 0.085), 17px);
-  font-weight: 700;
   white-space: nowrap;
   background: rgba(0, 0, 0, 0.2);
-  text-shadow: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
-.th-target .set { font-weight: 500; opacity: 0.85; margin-right: 2px; }
-.th-target i { font-size: 1.1em; }
-.tile.thermo.span2 .th-target { padding: 6px 14px; font-size: clamp(15px, calc(var(--cell) * 0.1), 19px); }
-.thermo.compact .th-target { padding: 4px 8px; }
-.thermo.heating .th-target { background: #FF9500; color: #fff; box-shadow: 0 2px 10px rgba(255, 149, 0, 0.5); }
-.thermo.cooling .th-target { background: #0A84FF; color: #fff; box-shadow: 0 2px 10px rgba(10, 132, 255, 0.5); }
-.thermo.pending .th-target { background: #fff; color: #1c1c1e; }
-.thermo.off .th-temp, .thermo.unavailable .th-temp { color: var(--text-2); }
+.thermo.tinted .th-now { background: color-mix(in srgb, var(--temp) 55%, rgba(0, 0, 0, 0.15)); }
+.th-now b { font-size: clamp(14px, calc(var(--cell) * 0.095), 20px); font-weight: 700; }
+.th-now span { font-size: clamp(12px, calc(var(--cell) * 0.075), 16px); font-weight: 500; opacity: 0.9; }
+.th-now span:empty { display: none; }
+.thermo.span2 .th-now { padding: 6px 14px; }
+.thermo.span2 .th-now b { font-size: clamp(17px, calc(var(--cell) * 0.12), 24px); }
+.thermo.span2 .th-now span { font-size: clamp(14px, calc(var(--cell) * 0.095), 19px); }
+.thermo.off .th-now, .thermo.unavailable .th-now { background: rgba(0, 0, 0, 0.15); }
 
-/* Tint: the room's temperature colour, strongest at the top. */
+/* A soft wash of the temperature colour over the usual glass. */
 .tile.tinted {
   background:
-    linear-gradient(165deg, color-mix(in srgb, var(--temp) 72%, transparent) 0%, color-mix(in srgb, var(--temp) 38%, transparent) 100%),
-    rgba(0, 0, 0, 0.06);
+    linear-gradient(165deg, color-mix(in srgb, var(--temp) 24%, transparent) 0%, color-mix(in srgb, var(--temp) 6%, transparent) 75%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 42%, rgba(255, 255, 255, 0.12) 100%);
 }
-.light-wp .tile.tinted { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
-.tile.weather.tinted .w-icon { color: #fff; }
-
-/* Small tile: room name centred on top, humidity under the big temperature. */
-.thermo.compact .th-top { justify-content: center; }
-.thermo.compact .th-top .t-name { text-align: center; }
-.thermo.compact .th-temp { flex: none; margin-top: calc(var(--cell) * 0.06); }
-.thermo.compact > .th-hum { align-self: center; margin: 0 0 auto; opacity: 0.95; }
-.thermo.compact > .th-hum { margin: 0; }
-.thermo.compact .th-row { margin-top: auto; }
