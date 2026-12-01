@@ -874,6 +874,16 @@ function openSettings() {
         <div class="setting-row">Wallpaper
           <div class="wallpapers"></div>
         </div>
+        <label>Go back to the clock when not used for
+          <select name="idleSeconds">
+            <option value="0">Never</option>
+            <option value="60">1 minute</option>
+            <option value="120">2 minutes</option>
+            <option value="300">5 minutes</option>
+            <option value="600">10 minutes</option>
+            <option value="1800">30 minutes</option>
+          </select>
+        </label>
         <label class="check"><input name="hideUnavailable" type="checkbox"> Hide accessories that aren't responding</label>
         <label class="check"><input name="demo" type="checkbox"> Demo mode (pretend devices, no Home Assistant needed)</label>
         <div class="diagnostics"></div>
@@ -888,6 +898,9 @@ function openSettings() {
     form.token.value = settings.token || '';
     form.demo.checked = !!settings.demo;
     form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;
+    const idle = String(config.idleSeconds || 0);
+    if (![...form.idleSeconds.options].some((o) => o.value === idle)) form.idleSeconds.add(new Option(`${Math.round(config.idleSeconds / 60)} minutes`, idle));
+    form.idleSeconds.value = idle;
     const wp = body.querySelector('.wallpapers');
     let chosen = settings.wallpaper || config.wallpaper;
     Object.entries(WALLPAPERS).forEach(([name, info]) => {
@@ -910,6 +923,7 @@ function openSettings() {
         token: form.token.value.trim(),
         demo: form.demo.checked,
         hideUnavailable: form.hideUnavailable.checked,
+        idleSeconds: Number(form.idleSeconds.value),
         wallpaper: chosen,
       });
       location.reload();
@@ -1018,6 +1032,7 @@ async function loadEverything() {
 async function start() {
   const settings = loadSettings();
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
+  if (settings.idleSeconds != null) config.idleSeconds = settings.idleSeconds;
   applyWallpaper(settings.wallpaper || config.wallpaper);
   initSheet({ state, call, humidity: humidityFor, name: (e) => M.shortName(e, roomOf(e.entity_id)), areaName: (id) => roomOf(id), url, cameraUrl });
 
@@ -1029,7 +1044,13 @@ async function start() {
     if (i !== store.pageIndex) setPageIndex(i);
   }, { passive: true });
   window.addEventListener('resize', layout);
-  document.addEventListener('pointerdown', touched, { capture: true, passive: true });
+  // Anything that shows someone is using the screen: taps, clicks, trackpad/mouse
+  // scrolling and swiping, mouse movement, keys. (Mac trackpad swipes don't send taps.)
+  ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach((t) => document.addEventListener(t, touched, { capture: true, passive: true }));
+  let lastMove = 0;
+  document.addEventListener('mousemove', () => {
+    if (Date.now() - lastMove > 1000) { lastMove = Date.now(); touched(); }
+  }, { passive: true });
   layout();
   setInterval(tickClock, 1000);
   setInterval(checkIdle, 5000);

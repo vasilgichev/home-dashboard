@@ -691,7 +691,7 @@ button {
 .settings { display: flex; flex-direction: column; gap: 18px; }
 .settings label, .setting-row { display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: 600; }
 .settings small { font-weight: 400; color: var(--text-2); }
-.settings input[type="url"], .settings input[type="password"] {
+.settings input[type="url"], .settings input[type="password"], .settings select {
   font: inherit;
   font-weight: 400;
   color: #fff;
@@ -811,3 +811,6 @@ button {
 }
 .sheet.climate .off .dial-mode { background: rgba(255, 255, 255, 0.2); }
 .tile.thermo.active .t-name::before { background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.8); }
+
+.settings select { -webkit-appearance: none; appearance: none; }
+.settings select option { color: #1c1c1e; }
