@@ -93,6 +93,7 @@ const ENTITIES = [
   e('sensor.garden_humidity', '85.64', { friendly_name: 'Garden Humidity', device_class: 'humidity', unit_of_measurement: '%' }, 'garden'),
   e('binary_sensor.garage_contact', 'off', { friendly_name: 'Garage Door', device_class: 'garage_door' }, 'garage'),
   e('switch.garage_relay', 'off', { friendly_name: 'Garage Relay' }, 'garage'),
+  e('camera.garage', 'idle', { friendly_name: 'Garage Camera', entity_picture: cameraImage('Garage', 210) }, 'garage'),
   e('valve.garden_sprinkler', 'closed', { friendly_name: 'Garden Sprinklers', icon: 'mdi:sprinkler-variant' }, 'garden'),
   e('light.garden_lights', 'off', { friendly_name: 'Garden Lights', supported_color_modes: ['onoff'], icon: 'mdi:outdoor-lamp' }, 'garden'),
   e('cover.garage_door', 'closed', { friendly_name: 'Garage Door', device_class: 'garage', supported_features: 3 }, 'garden'),
@@ -114,7 +115,7 @@ export const DEMO_GROUPS = [
   { name: 'Second Bedroom', small: true, entities: ['climate.second_bedroom'], with: ['climate.second_bathroom'] },
 ];
 
-export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', seconds: 4 };
+export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', camera: 'camera.garage', seconds: 4 };
 
 export class DemoConnection extends EventTarget {
   constructor() {

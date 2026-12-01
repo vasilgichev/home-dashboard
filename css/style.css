@@ -928,3 +928,34 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .garage .g-panel, .garage .th-now b, .garage.moving::after { animation: none !important; }
 }
+
+/* Garage tile with its camera: the door on the left, the picture on the right. */
+.thermo.compact.garage { flex-direction: row; padding: 0; }
+.garage.wide { grid-column: span 2; }
+.g-control {
+  flex: 0 0 auto;
+  width: var(--cell);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--cell) * 0.08) calc(var(--cell) * 0.04) calc(var(--cell) * 0.06);
+  transition: transform 0.2s;
+}
+.g-control.pressed { transform: scale(0.95); }
+.g-cam {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  margin: calc(var(--cell) * 0.05) calc(var(--cell) * 0.05) calc(var(--cell) * 0.05) 0;
+  border-radius: calc(var(--radius) * 0.75);
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.g-cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+.g-cam.ready img { opacity: 1; }
+.g-cam i { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--cell) * 0.24); opacity: 0.5; }
+.g-cam.ready i, .g-cam.down .live-dot, .g-cam:not(.ready) .live-dot { display: none; }
+.g-cam.down.ready i { display: grid; }
+.g-cam.down img { opacity: 0.25; }
+.g-cam .live-dot { position: absolute; top: 10px; left: 10px; }

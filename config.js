@@ -42,6 +42,7 @@ window.DASHBOARD_CONFIG = {
     name: 'Garage Door',
     sensor: 'binary_sensor.garage_door_door',
     switch: 'switch.shelly1g4_ccba97c491c0',
+    camera: 'camera.192_168_68_61', // shown beside the door; leave out for a small tile
     seconds: 15,
     confirm: true,
   },

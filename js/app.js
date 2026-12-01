@@ -621,9 +621,10 @@ async function pressGarage() {
 }
 
 function garageTile() {
-  const el = h('div', 'tile glass thermo compact garage');
+  const cam = config.garage.camera && state(config.garage.camera);
+  const el = h('div', `tile glass thermo compact garage${cam ? ' wide' : ''}`);
   el.dataset.kind = 'garage';
-  el.innerHTML = `
+  el.innerHTML = `<div class="g-control">
     <div class="th-top"><div class="t-name"></div></div>
     <div class="g-door"><svg viewBox="0 0 100 70" aria-hidden="true">
       <defs><clipPath id="g-opening"><rect x="14" y="16" width="72" height="50"/></clipPath></defs>
@@ -637,10 +638,39 @@ function garageTile() {
       </g>
       <path class="g-frame" d="M12 67V14H88V67"/>
     </svg></div>
-    <div class="th-row"><div class="th-now"><b></b><span></span></div></div>`;
+    <div class="th-row"><div class="th-now"><b></b><span></span></div></div></div>`;
   el.querySelector('.t-name').textContent = config.garage.name || 'Garage Door';
-  bindPress(el, { onTap: pressGarage });
+  // Only the left part works the door; the camera beside it is a separate touch area.
+  bindPress(el.querySelector('.g-control'), { onTap: pressGarage });
+  if (cam) el.appendChild(garageCamera(cam.entity_id));
   paintGarage(el);
+  return el;
+}
+
+/** The garage camera's picture: every 10 seconds, every 3 while the door is open or moving. */
+function garageCamera(id) {
+  const el = h('div', 'g-cam', '<img alt=""><i class="mdi mdi-cctv"></i><span class="live-dot"></span>');
+  const img = el.querySelector('img');
+  let last = 0;
+  let loading = false;
+  const refresh = () => {
+    const s = state(id);
+    const onScreen = !document.hidden && store.pages[store.pageIndex]?.type === 'home';
+    const down = !s || s.state === 'unavailable' || !s.attributes.entity_picture;
+    el.classList.toggle('down', down);
+    const gap = ['closed', 'down'].includes(garageStatus()) ? 10_000 : 3000;
+    if (down || !onScreen || (loading && Date.now() - last < 15_000) || Date.now() - last < gap - 100) return;
+    last = Date.now();
+    loading = true;
+    // Load it out of sight first, so the old picture stays until the new one is ready.
+    const next = new Image();
+    next.onload = () => { loading = false; img.src = next.src; el.classList.add('ready'); };
+    next.onerror = () => { loading = false; };
+    next.src = cameraUrl(s);
+  };
+  refresh();
+  every(1000, refresh);
+  bindPress(el, { onTap: () => openSheet(id), onLong: () => openSheet(id) });
   return el;
 }
 
