@@ -71,6 +71,9 @@ window.DASHBOARD_CONFIG = {
   // Rooms (area IDs) whose thermostats go at the end of the Climate face, in this order.
   climateLast: ['guest_bedroom', 'garage'],
 
+  // Names for rooms that only have a temperature/humidity sensor (area ID: name).
+  sensorLabels: { garden: 'Outside' },
+
   // Which weather entity to show (default: the first one found).
   weatherEntity: null,
 

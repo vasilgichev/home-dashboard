@@ -24,6 +24,7 @@ const config = {
   primaryThermostat: null,
   thermostatGroups: [],
   climateLast: [],
+  sensorLabels: {},
   weatherEntity: null,
   hiddenEntities: [],
   hiddenAreas: [],
@@ -757,12 +758,12 @@ function categoryTiles(cat) {
   return out;
 }
 
-/** Temperature and humidity for one room: "21.8°  ·  46%  ·  Kitchen". */
+/** Temperature and humidity for one room, styled like a thermostat without the arrows. */
 function roomClimateTile(areaId) {
-  const el = h('div', 'tile glass weather roomclimate');
+  const el = h('div', 'tile glass thermo compact reading');
   el.dataset.kind = 'roomclimate';
   el.dataset.area = areaId;
-  el.innerHTML = '<i class="mdi mdi-home-thermometer-outline w-icon"></i><div class="w-temp"></div><div class="t-name"></div><div class="t-sub"></div>';
+  el.innerHTML = '<div class="th-top"><div class="t-name"></div></div><div class="th-temp"></div><div class="th-row"><div class="th-now"><b></b><span></span></div></div>';
   paintRoomClimate(el);
   return el;
 }
@@ -772,12 +773,15 @@ function paintRoomClimate(el) {
   const inArea = allVisible().filter((e) => M.domainOf(e.entity_id) === 'sensor' && (areaOfEntity(e.entity_id) || '__none') === areaId);
   const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
-  el.querySelector('.w-temp').textContent = temp ? `${bigTemp(temp.state)}°` : hum ? `${Math.round(parseFloat(hum.state))}%` : '–';
+  const humidity = hum ? `${Math.round(parseFloat(hum.state))}%` : '';
+  const big = el.querySelector('.th-temp');
+  big.textContent = temp ? oneDecimal(temp.state).replace('-', '−') : humidity || '–';
+  big.classList.toggle('long', big.textContent.length > 4);
   const color = temp ? tempColor(temp.state, temp.attributes.unit_of_measurement === '°F') : null;
   el.classList.toggle('tinted', !!color);
   if (color) el.style.setProperty('--temp', color);
-  el.querySelector('.t-name').textContent = areaName(areaId);
-  el.querySelector('.t-sub').textContent = temp && hum ? `${Math.round(parseFloat(hum.state))}% humidity` : hum ? 'Humidity' : 'Temperature';
+  el.querySelector('.t-name').textContent = config.sensorLabels[areaId] || areaName(areaId);
+  el.querySelector('.th-now b').textContent = temp && hum ? humidity : hum ? 'Humidity' : 'Temperature';
 }
 
 function lightsOn() {

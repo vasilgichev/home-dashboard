@@ -89,6 +89,8 @@ const ENTITIES = [
   e('camera.front_door', 'idle', { friendly_name: 'Front Door Camera', entity_picture: cameraImage('Front Door', 30) }, 'entrance'),
 
   // Garden
+  e('sensor.garden_temperature', '-13.44', { friendly_name: 'Garden Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'garden'),
+  e('sensor.garden_humidity', '85.64', { friendly_name: 'Garden Humidity', device_class: 'humidity', unit_of_measurement: '%' }, 'garden'),
   e('valve.garden_sprinkler', 'closed', { friendly_name: 'Garden Sprinklers', icon: 'mdi:sprinkler-variant' }, 'garden'),
   e('light.garden_lights', 'off', { friendly_name: 'Garden Lights', supported_color_modes: ['onoff'], icon: 'mdi:outdoor-lamp' }, 'garden'),
   e('cover.garage_door', 'closed', { friendly_name: 'Garage Door', device_class: 'garage', supported_features: 3 }, 'garden'),
