@@ -63,7 +63,8 @@ const mdi = (name) => `mdi-${name}`;
 
 export function iconFor(e) {
   const a = e.attributes || {};
-  if (a.icon && a.icon.startsWith('mdi:')) return mdi(a.icon.slice(4));
+  // Only plain icon names: the result goes into HTML, so never trust the attribute as-is.
+  if (a.icon && a.icon.startsWith('mdi:') && /^[a-z0-9-]+$/.test(a.icon.slice(4))) return mdi(a.icon.slice(4));
   const on = isOn(e);
   const dc = a.device_class;
   switch (domainOf(e.entity_id)) {

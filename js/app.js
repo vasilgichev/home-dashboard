@@ -285,10 +285,10 @@ function paintAcc(el, e) {
 
 /* Colour scale for room temperatures: blue (cold) → teal → yellow (comfortable) → orange → red (hot). */
 const TEMP_STOPS = [[14, [46, 155, 255]], [18, [60, 207, 192]], [21, [255, 204, 0]], [24, [255, 149, 0]], [27, [255, 69, 58]]];
-function tempColor(t) {
+function tempColor(t, fahrenheit = false) {
   let c = Number(t);
   if (Number.isNaN(c)) return null;
-  if (c > 45) c = ((c - 32) * 5) / 9; // °F
+  if (fahrenheit) c = ((c - 32) * 5) / 9;
   if (c <= TEMP_STOPS[0][0]) return `rgb(${TEMP_STOPS[0][1].join(',')})`;
   for (let i = 1; i < TEMP_STOPS.length; i++) {
     const [t1, c1] = TEMP_STOPS[i];
@@ -334,6 +334,7 @@ function thermostatTile(e, { compact = false } = {}) {
     if (!s || s.state === 'unavailable' || s.attributes.temperature == null) { openSheet(id); return; }
     const a = s.attributes;
     const step = a.target_temp_step || (a.temperature_unit === '°F' || (a.max_temp || 0) > 50 ? 1 : 0.5);
+    if (el._pending != null && Date.now() - el._pendingAt > 5000) el._pending = null;
     const base = el._pending ?? a.temperature;
     const next = Math.min(a.max_temp ?? 99, Math.max(a.min_temp ?? 0, base + step * Number(b.dataset.dir)));
     el._pending = Math.round(next * 10) / 10;
@@ -364,7 +365,9 @@ function paintThermo(el, e) {
   el.classList.toggle('heating', heating);
   el.classList.toggle('cooling', cooling);
   el.classList.toggle('pending', el._pending != null);
-  const color = !down && !off && cur != null ? tempColor(cur) : null;
+  // Thermostats don't state their unit; a Fahrenheit one has a max setpoint well above 50.
+  const fahrenheit = (a.max_temp ?? 0) > 50;
+  const color = !down && !off && cur != null ? tempColor(cur, fahrenheit) : null;
   el.classList.toggle('tinted', !!color);
   if (color) el.style.setProperty('--temp', color);
 
@@ -589,7 +592,7 @@ function paintRoomClimate(el) {
   const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
   el.querySelector('.w-temp').textContent = temp ? `${bigTemp(temp.state)}°` : hum ? `${Math.round(parseFloat(hum.state))}%` : '–';
-  const color = temp ? tempColor(temp.state) : null;
+  const color = temp ? tempColor(temp.state, temp.attributes.unit_of_measurement === '°F') : null;
   el.classList.toggle('tinted', !!color);
   if (color) el.style.setProperty('--temp', color);
   el.querySelector('.t-name').textContent = areaName(areaId);
@@ -735,8 +738,9 @@ function render() {
   store.pages.forEach((p) => pager.appendChild(renderPage(p)));
   renderDots();
   tickClock();
-  const idx = Math.max(0, store.pages.findIndex((p) => p.id === currentId));
-  goToPage(idx === -1 ? 0 : idx, false);
+  let idx = store.pages.findIndex((p) => p.id === currentId);
+  if (idx === -1) idx = Math.max(0, store.pages.findIndex((p) => p.type === 'home'));
+  goToPage(idx, false);
 }
 
 function sessionPage() {
@@ -765,7 +769,7 @@ function paintDots() {
 function goToPage(i, smooth = true) {
   if (i < 0 || i >= store.pages.length) return;
   const pager = $('#pager');
-  pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth ? 'smooth' : 'instant' });
+  pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth ? 'smooth' : 'auto' });
   setPageIndex(i);
 }
 
@@ -938,7 +942,10 @@ function openSettings() {
     form.demo.checked = !!settings.demo;
     form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;
     const idle = String(config.idleSeconds || 0);
-    if (![...form.idleSeconds.options].some((o) => o.value === idle)) form.idleSeconds.add(new Option(`${Math.round(config.idleSeconds / 60)} minutes`, idle));
+    if (![...form.idleSeconds.options].some((o) => o.value === idle)) {
+      const n = Number(idle);
+      form.idleSeconds.add(new Option(n < 60 ? `${n} seconds` : `${Math.round(n / 60)} minutes`, idle));
+    }
     form.idleSeconds.value = idle;
     const wp = body.querySelector('.wallpapers');
     let chosen = settings.wallpaper || config.wallpaper;
@@ -1046,13 +1053,18 @@ function checkIdle() {
 
 /* ---------------- startup ---------------- */
 
-/** Rooms, devices and which entity is in which room. */
-async function loadRegistries() {
+/**
+ * Rooms, devices and which entity is in which room.
+ * At startup a failed list just means "none" (e.g. a non-admin user). During a live
+ * refresh (strict) any failure throws, so the rooms we already have are kept.
+ */
+async function loadRegistries({ strict = false } = {}) {
   const conn = store.conn;
+  const get = (p) => (strict ? p : p.catch(() => []));
   const [areas, devices, registry] = await Promise.all([
-    conn.getAreas().catch(() => []),
-    conn.getDevices().catch(() => []),
-    conn.getEntityRegistry().catch(() => []),
+    get(conn.getAreas()),
+    get(conn.getDevices()),
+    get(conn.getEntityRegistry()),
   ]);
   store.areas = areas.map((a) => ({ area_id: a.area_id, name: a.name }));
   const deviceArea = Object.fromEntries(devices.map((d) => [d.id, d.area_id]));
@@ -1073,7 +1085,7 @@ function onRegistryChanged(event) {
   if (!REGISTRY_EVENTS.includes(event?.event_type)) return;
   clearTimeout(registryTimer);
   registryTimer = setTimeout(async () => {
-    try { await loadRegistries(); render(); } catch (err) { console.warn('Registry refresh failed', err); }
+    try { await loadRegistries({ strict: true }); render(); } catch (err) { console.warn('Room refresh failed; keeping the current rooms', err); }
   }, 1000);
 }
 
@@ -1128,7 +1140,16 @@ async function start() {
       store.conn = new HAConnection(auth.hassUrl, auth.getToken);
       await store.conn.connect();
       store.conn.addEventListener('disconnected', () => showStatus('Reconnecting…'));
-      store.conn.addEventListener('reconnected', async () => { showStatus(''); await loadEverything(); });
+      store.conn.addEventListener('reconnected', async () => {
+        try {
+          await loadEverything();
+          showStatus('');
+        } catch (err) {
+          console.error('Reload after reconnect failed', err);
+          showStatus('Reconnecting…');
+          store.conn.reconnectNow(); // drop the socket so the reconnect (and reload) is retried
+        }
+      });
     }
     await loadEverything();
     showStatus('');
