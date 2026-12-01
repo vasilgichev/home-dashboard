@@ -46,16 +46,30 @@ window.DASHBOARD_CONFIG = {
   // Thermostats that heat one big room: a single tile sets them all to the same
   // temperature and shows each one's own temperature and humidity.
   // small: true = the normal small square, with just the temperatures (best for two).
+  // labels: names to show instead of the room's.
   // with: thermostats that share that small square but keep their own arrows.
   thermostatGroups: [
-    { name: 'Living Area', entities: ['climate.ufh_thermostat_3', 'climate.ufh_thermostat_2', 'climate.ufh_thermostat'] },
+    {
+      name: 'Living Area',
+      entities: ['climate.ufh_thermostat_3', 'climate.ufh_thermostat_2', 'climate.ufh_thermostat'],
+      labels: { 'climate.ufh_thermostat_3': 'TV', 'climate.ufh_thermostat': 'Fireplace' },
+    },
     {
       name: 'Master Bedroom',
       small: true,
       entities: ['climate.radiator_mb_big', 'climate.radiator_thermostat_ii_m_9'],
       with: ['climate.radiator_thermostat_ii_m_8'], // Master Bathroom
     },
+    {
+      name: 'Second Bedroom',
+      small: true,
+      entities: ['climate.radiator_second_bedroom'],
+      with: ['climate.radiator_second_bathroom'],
+    },
   ],
+
+  // Rooms (area IDs) whose thermostats go at the end of the Climate face, in this order.
+  climateLast: ['guest_bedroom', 'garage'],
 
   // Which weather entity to show (default: the first one found).
   weatherEntity: null,

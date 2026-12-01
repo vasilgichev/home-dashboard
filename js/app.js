@@ -23,6 +23,7 @@ const config = {
   favorites: [],
   primaryThermostat: null,
   thermostatGroups: [],
+  climateLast: [],
   weatherEntity: null,
   hiddenEntities: [],
   hiddenAreas: [],
@@ -169,7 +170,7 @@ function groupReadings(id) {
     const hum = down ? null : humidityFor(e);
     return {
       id: e.entity_id,
-      name: thermostatTitle(e),
+      name: groupConfig(id).labels?.[e.entity_id] || thermostatTitle(e),
       down,
       off: e.state === 'off',
       heating: !down && a.hvac_action === 'heating',
@@ -528,7 +529,8 @@ function paintThermo(el, e) {
     // Small group tile: each one's own temperature, side by side.
     const [first, ...rest] = groupReadings(e.entity_id).map((m) => m.temp);
     now.querySelector('b').textContent = first;
-    now.querySelector('span').textContent = rest.join(' ');
+    const only = rest.length ? null : groupReadings(e.entity_id)[0]?.humidity;
+    now.querySelector('span').textContent = only ?? rest.join(' ');
   } else {
     now.querySelector('b').textContent = cur != null ? `${el.dataset.compact ? '' : 'Now '}${oneDecimal(cur)}°` : '–';
     now.querySelector('span').textContent = hum != null ? `${hum}%` : '';
@@ -739,11 +741,15 @@ function categoryTiles(cat) {
     const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate')
       .sort((a, b) => groupRank(a) - groupRank(b)); // the big tiles first, in config order
     const inStack = new Set(thermos.filter((e) => isGroup(e.entity_id)).flatMap((e) => groupCompanions(e.entity_id).map((c) => c.entity_id)));
-    thermos.filter((e) => !inStack.has(e.entity_id)).forEach((e) => out.push(thermostatTile(e, { compact: true })));
+    const lastRank = (e) => config.climateLast.indexOf(areaOfEntity(e.entity_id));
+    const shown = thermos.filter((e) => !inStack.has(e.entity_id));
+    shown.filter((e) => lastRank(e) === -1).forEach((e) => out.push(thermostatTile(e, { compact: true })));
     list.filter((e) => M.domainOf(e.entity_id) !== 'climate').forEach((e) => out.push(accessoryTile(e, { showRoom: 'both' })));
     const covered = new Set(thermos.flatMap((e) => (isGroup(e.entity_id) ? groupMembers(e.entity_id) : [e]))
       .map((e) => areaOfEntity(e.entity_id) || '__none'));
     climateSensorAreas().filter((a) => !covered.has(a)).forEach((a) => out.push(roomClimateTile(a)));
+    shown.filter((e) => lastRank(e) !== -1).sort((a, b) => lastRank(a) - lastRank(b))
+      .forEach((e) => out.push(thermostatTile(e, { compact: true })));
     return out;
   }
   if (cat === 'lights' && list.length > 1) out.push(allOffTile());
@@ -1291,7 +1297,7 @@ async function start() {
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   if (settings.idleSeconds != null) config.idleSeconds = settings.idleSeconds;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) ? groupReadings(id) : null), url, cameraUrl });
+  initSheet({ state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) && groupConfig(id).entities.length > 1 ? groupReadings(id) : null), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
   $('#rooms-btn').addEventListener('click', openRooms);

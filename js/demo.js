@@ -7,6 +7,10 @@ const AREAS = [
   { area_id: 'family_room', name: 'Family Room' },
   { area_id: 'bedroom', name: 'Bedroom' },
   { area_id: 'bathroom', name: 'Master Bathroom' },
+  { area_id: 'second_bedroom', name: 'Second Bedroom' },
+  { area_id: 'second_bathroom', name: 'Second Bathroom' },
+  { area_id: 'guest_bedroom', name: 'Guest Bedroom' },
+  { area_id: 'garage', name: 'Garage' },
   { area_id: 'office', name: 'Office' },
   { area_id: 'entrance', name: 'Entrance' },
   { area_id: 'garden', name: 'Garden' },
@@ -62,6 +66,10 @@ const ENTITIES = [
   e('climate.bedroom_big', 'heat', { friendly_name: 'Radiator MB Big', current_temperature: 20.5, temperature: 21, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'bedroom'),
   e('climate.bedroom_small', 'heat', { friendly_name: 'Radiator MB Small', current_temperature: 21.5, temperature: 21, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'bedroom'),
   e('climate.bathroom', 'heat', { friendly_name: 'Radiator Master Bathroom', current_temperature: 20, temperature: 22, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'bathroom'),
+  e('climate.second_bedroom', 'heat', { friendly_name: 'Radiator Second Bedroom', current_temperature: 20.5, temperature: 20, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'second_bedroom'),
+  e('climate.second_bathroom', 'heat', { friendly_name: 'Radiator Second Bathroom', current_temperature: 21, temperature: 20, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'second_bathroom'),
+  e('climate.guest', 'heat', { friendly_name: 'Radiator Guest Bedroom', current_temperature: 16, temperature: 15, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'guest_bedroom'),
+  e('climate.garage', 'heat', { friendly_name: 'Radiator Garage', current_temperature: 11, temperature: 10, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'garage'),
   e('fan.bedroom_fan', 'off', { friendly_name: 'Bedroom Fan', percentage: 0, supported_features: 1 }, 'bedroom'),
   e('cover.bedroom_curtains', 'closed', { friendly_name: 'Bedroom Curtains', device_class: 'curtain', current_position: 0, supported_features: 15 }, 'bedroom'),
   e('binary_sensor.bedroom_window', 'off', { friendly_name: 'Bedroom Window', device_class: 'window' }, 'bedroom'),
@@ -97,8 +105,9 @@ const ENTITIES = [
 
 // Shown as one thermostat (like config.thermostatGroups).
 export const DEMO_GROUPS = [
-  { name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'] },
+  { name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'], labels: { 'climate.living_room': 'TV', 'climate.family_room': 'Fireplace' } },
   { name: 'Master Bedroom', small: true, entities: ['climate.bedroom_big', 'climate.bedroom_small'], with: ['climate.bathroom'] },
+  { name: 'Second Bedroom', small: true, entities: ['climate.second_bedroom'], with: ['climate.second_bathroom'] },
 ];
 
 export class DemoConnection extends EventTarget {
