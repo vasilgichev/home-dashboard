@@ -36,6 +36,16 @@ window.DASHBOARD_CONFIG = {
   // 'auto' (favorites below, or a mix of everything).
   homeShows: 'heating',
 
+  // Garage door tile on the home face: a door sensor plus a relay that pulses the opener.
+  // seconds = how long the door takes to move. confirm = needs a second tap.
+  garage: {
+    name: 'Garage Door',
+    sensor: 'binary_sensor.garage_door_door',
+    switch: 'switch.shelly1g4_ccba97c491c0',
+    seconds: 15,
+    confirm: true,
+  },
+
   // Tiles on the home face, in order. Leave empty to pick automatically
   // (thermostat, clock, camera, weather, scenes, then lights, locks…).
   favorites: [

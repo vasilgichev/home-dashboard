@@ -893,3 +893,38 @@ button {
 .thermo.reading { cursor: default; }
 .thermo.reading .th-row { justify-content: center; min-height: calc(var(--cell) * 0.24); }
 .thermo.reading .th-temp.long { font-size: calc(var(--cell) * 0.3); }
+
+/* ---------- Garage door tile: same style, with a door that moves ---------- */
+.g-door { flex: 1; min-height: 0; display: grid; place-items: center; }
+.g-door svg { width: 78%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.25)); }
+.g-inside { fill: rgba(0, 0, 0, 0.28); }
+.g-car { fill: rgba(255, 255, 255, 0.85); }
+.g-panel { transition: transform 1.2s ease-in-out; }
+.g-panel rect { fill: #f2f2f4; }
+.g-panel path { stroke: rgba(0, 0, 0, 0.22); stroke-width: 1.6; fill: none; }
+.g-frame { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.garage .th-row, .thermo.garage .th-row { justify-content: center; }
+.garage.is-open .g-panel { transform: translateY(-42px); }
+.garage.is-opening .g-panel { animation: g-up 2.4s ease-in-out infinite; }
+.garage.is-closing .g-panel { animation: g-up 2.4s ease-in-out infinite reverse; }
+.garage.moving .th-now b, .garage.armed .th-now b { animation: g-blink 1.2s ease-in-out infinite; }
+.garage.moving::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: g-glow 1.6s ease-in-out infinite;
+}
+.tile.garage { position: relative; }
+.thermo.garage.armed .th-now { background: #FF9F0A; }
+.garage.unavailable .g-door { opacity: 0.4; }
+@keyframes g-up { from { transform: translateY(0); } to { transform: translateY(-42px); } }
+@keyframes g-blink { 50% { opacity: 0.55; } }
+@keyframes g-glow {
+  0%, 100% { box-shadow: inset 0 0 0 2px rgba(255, 159, 10, 0.35); }
+  50% { box-shadow: inset 0 0 0 3px rgba(255, 190, 80, 0.95), inset 0 0 34px rgba(255, 159, 10, 0.55); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garage .g-panel, .garage .th-now b, .garage.moving::after { animation: none !important; }
+}

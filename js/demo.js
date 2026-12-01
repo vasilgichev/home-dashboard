@@ -91,6 +91,8 @@ const ENTITIES = [
   // Garden
   e('sensor.garden_temperature', '-13.44', { friendly_name: 'Garden Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'garden'),
   e('sensor.garden_humidity', '85.64', { friendly_name: 'Garden Humidity', device_class: 'humidity', unit_of_measurement: '%' }, 'garden'),
+  e('binary_sensor.garage_contact', 'off', { friendly_name: 'Garage Door', device_class: 'garage_door' }, 'garage'),
+  e('switch.garage_relay', 'off', { friendly_name: 'Garage Relay' }, 'garage'),
   e('valve.garden_sprinkler', 'closed', { friendly_name: 'Garden Sprinklers', icon: 'mdi:sprinkler-variant' }, 'garden'),
   e('light.garden_lights', 'off', { friendly_name: 'Garden Lights', supported_color_modes: ['onoff'], icon: 'mdi:outdoor-lamp' }, 'garden'),
   e('cover.garage_door', 'closed', { friendly_name: 'Garage Door', device_class: 'garage', supported_features: 3 }, 'garden'),
@@ -111,6 +113,8 @@ export const DEMO_GROUPS = [
   { name: 'Master Bedroom', small: true, entities: ['climate.bedroom_big', 'climate.bedroom_small'], with: ['climate.bathroom'] },
   { name: 'Second Bedroom', small: true, entities: ['climate.second_bedroom'], with: ['climate.second_bathroom'] },
 ];
+
+export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', seconds: 4 };
 
 export class DemoConnection extends EventTarget {
   constructor() {
@@ -165,6 +169,15 @@ export class DemoConnection extends EventTarget {
         return this.set(id, 'on', attrs);
       }
       case 'light.turn_off': return this.set(id, 'off');
+      case 'switch.turn_on': {
+        this.set(id, 'on');
+        setTimeout(() => this.set(id, 'off'), 1000);
+        if (id === 'switch.garage_relay') {
+          const open = this.states.get('binary_sensor.garage_contact').state === 'on';
+          setTimeout(() => this.set('binary_sensor.garage_contact', open ? 'off' : 'on'), open ? 3500 : 800);
+        }
+        return undefined;
+      }
       case 'switch.toggle':
       case 'input_boolean.toggle': return this.set(id, on ? 'off' : 'on');
       case 'fan.toggle': return this.set(id, on ? 'off' : 'on', { percentage: on ? 0 : a.percentage || 50 });

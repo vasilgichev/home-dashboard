@@ -4,7 +4,7 @@
 // Pass on this file's "?v=" (see index.html) so every module updates together.
 const v = new URL(import.meta.url).search;
 const { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } = await import(`./ha.js${v}`);
-const { DemoConnection, DEMO_GROUPS } = await import(`./demo.js${v}`);
+const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE } = await import(`./demo.js${v}`);
 const M = await import(`./model.js${v}`);
 const { initSheet, openSheet, closeSheet, updateSheet, openPanel } = await import(`./sheet.js${v}`);
 const { WALLPAPERS, wallpaperCss, isLightWallpaper } = await import(`./wallpaper.js${v}`);
@@ -21,6 +21,7 @@ const config = {
   idleSeconds: 120,
   clock24h: null,
   homeShows: 'auto',
+  garage: null,
   favorites: [],
   primaryThermostat: null,
   thermostatGroups: [],
@@ -559,6 +560,108 @@ function humidityFor(e) {
   return s ? Math.round(parseFloat(s.state)) : null;
 }
 
+/* ---------------- garage door ----------------
+   A door sensor plus a relay that pulses the opener (config.garage). The pulse just
+   means "go the other way", so it is only sent when the door's state is certain. */
+
+const garageRun = { dir: null, until: 0, armed: 0, armedFor: null, busy: false };
+
+function garageStatus() {
+  const sensor = store.states[config.garage.sensor]?.state;
+  const relay = store.states[config.garage.switch]?.state;
+  if (!['on', 'off'].includes(sensor) || !['on', 'off'].includes(relay) || !store.conn?.connected) return 'down';
+  if (garageRun.dir === 'closing' && sensor === 'off') garageRun.dir = null; // it reports closed at the very end
+  if (garageRun.dir && Date.now() < garageRun.until) return garageRun.dir;
+  return sensor === 'on' ? 'open' : 'closed';
+}
+
+async function pressGarage() {
+  const status = garageStatus();
+  if (garageRun.busy || (status !== 'open' && status !== 'closed')) return;
+  const { sensor, switch: relay, seconds = 15, confirm = true } = config.garage;
+  if (confirm && !(Date.now() < garageRun.armed && garageRun.armedFor === status)) {
+    garageRun.armed = Date.now() + 4000;
+    garageRun.armedFor = status;
+    paintGarage();
+    setTimeout(paintGarage, 4050);
+    return;
+  }
+  garageRun.armed = 0;
+  garageRun.busy = true;
+  const dir = status === 'open' ? 'closing' : 'opening';
+  const startedAs = status === 'open' ? 'on' : 'off';
+  try {
+    // Check the door as it is right now, so a stale screen or connection can't move it the wrong way.
+    const states = await Promise.race([
+      store.conn.getStates(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('no answer from Home Assistant')), 5000)),
+    ]);
+    const fresh = (id) => states.find((s) => s.entity_id === id)?.state;
+    if (fresh(sensor) !== startedAs) throw new Error('the door has just changed, check it and try again');
+    if (fresh(relay) !== 'off') throw new Error('the opener is busy');
+    const wait = dir === 'closing' ? seconds * 2 : seconds;
+    garageRun.dir = dir;
+    garageRun.until = Date.now() + wait * 1000;
+    paintGarage();
+    await store.conn.callService('switch', 'turn_on', { entity_id: relay });
+    setTimeout(() => {
+      if (garageRun.dir === dir) {
+        garageRun.dir = null;
+        if (store.states[sensor]?.state === startedAs) toast(`The garage door didn't ${dir === 'opening' ? 'open' : 'close'}`);
+      }
+      paintGarage();
+    }, wait * 1000 + 50);
+  } catch (err) {
+    garageRun.dir = null;
+    toast(`Garage door: ${err.message}`);
+  } finally {
+    garageRun.busy = false;
+    paintGarage();
+  }
+}
+
+function garageTile() {
+  const el = h('div', 'tile glass thermo compact garage');
+  el.dataset.kind = 'garage';
+  el.innerHTML = `
+    <div class="th-top"><div class="t-name"></div></div>
+    <div class="g-door"><svg viewBox="0 0 100 70" aria-hidden="true">
+      <defs><clipPath id="g-opening"><rect x="14" y="16" width="72" height="50"/></clipPath></defs>
+      <g clip-path="url(#g-opening)">
+        <rect class="g-inside" x="14" y="16" width="72" height="50"/>
+        <path class="g-car" d="M30 62v-9l5-11q1-3 4-3h22q3 0 4 3l5 11v9h-6v-4H36v4z"/>
+        <g class="g-panel">
+          <rect x="14" y="16" width="72" height="50"/>
+          <path d="M14 28.5H86M14 41H86M14 53.5H86"/>
+        </g>
+      </g>
+      <path class="g-frame" d="M12 67V14H88V67"/>
+    </svg></div>
+    <div class="th-row"><div class="th-now"><b></b><span></span></div></div>`;
+  el.querySelector('.t-name').textContent = config.garage.name || 'Garage Door';
+  bindPress(el, { onTap: pressGarage });
+  paintGarage(el);
+  return el;
+}
+
+const GARAGE_TEXT = { open: 'Open', closed: 'Closed', opening: 'Opening…', closing: 'Closing…', down: 'No Response' };
+function paintGarage(only) {
+  const els = only instanceof Element ? [only] : document.querySelectorAll('[data-kind="garage"]');
+  if (!config.garage || !els.length) return;
+  const status = garageStatus();
+  const armed = Date.now() < garageRun.armed && garageRun.armedFor === status;
+  const active = status !== 'closed' && status !== 'down';
+  els.forEach((el) => {
+    for (const s of Object.keys(GARAGE_TEXT)) el.classList.toggle(`is-${s}`, s === status);
+    el.classList.toggle('unavailable', status === 'down');
+    el.classList.toggle('moving', status === 'opening' || status === 'closing');
+    el.classList.toggle('armed', armed);
+    el.classList.toggle('tinted', active);
+    if (active) el.style.setProperty('--temp', '#FF9F0A');
+    el.querySelector('.th-now b').textContent = armed ? `Tap to ${status === 'open' ? 'close' : 'open'}` : GARAGE_TEXT[status];
+  });
+}
+
 function sceneTile(e) {
   const id = e.entity_id;
   const el = h('div', 'tile glass acc scene');
@@ -803,7 +906,7 @@ function primaryThermostat() {
 function homeTiles() {
   if (config.homeShows === 'heating') {
     const heating = categoryTiles('climate').filter((el) => el.matches('.thermo, .th-stack'));
-    if (heating.length) return heating;
+    if (heating.length) return config.garage ? [...heating, garageTile()] : heating;
   }
   const out = [];
   const thermo = primaryThermostat();
@@ -1043,6 +1146,7 @@ function queueRefresh() {
     document.querySelectorAll('.page-sub[data-cat]').forEach((el) => { el.textContent = categorySummaryText(el.dataset.cat); });
     document.querySelectorAll('[data-kind="roomclimate"]').forEach(paintRoomClimate);
     document.querySelectorAll('[data-kind="alloff"]').forEach(paintAllOff);
+    paintGarage();
     document.querySelectorAll('[data-kind="thermo"]').forEach(paint);
   });
 }
@@ -1314,13 +1418,14 @@ async function start() {
     if (demo) {
       store.conn = new DemoConnection();
       config.thermostatGroups = DEMO_GROUPS;
+      config.garage = DEMO_GARAGE;
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);
       store.hassUrl = auth.hassUrl;
       store.conn = new HAConnection(auth.hassUrl, auth.getToken);
       await store.conn.connect();
-      store.conn.addEventListener('disconnected', () => showStatus('Reconnecting…'));
+      store.conn.addEventListener('disconnected', () => { showStatus('Reconnecting…'); paintGarage(); });
       store.conn.addEventListener('reconnected', async () => {
         try {
           await loadEverything();
