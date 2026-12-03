@@ -319,7 +319,7 @@ function buildPanel(body) {
   const statusOf = (id) => {
     if (id === IPAD) {
       if (ipadPlaying()) return ipadOnAirPlay() ? `${ipad.station?.title || 'Radio'} · via AirPlay` : ipad.station?.title || 'Playing';
-      return `Radio from this ${DEVICE}`;
+      return 'Internet radio only'; // a web page can't play Apple Music, only radio streams
     }
     const e = ctx.state(id);
     if (down(e)) return 'Not responding';
