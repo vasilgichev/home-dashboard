@@ -1056,7 +1056,7 @@ button {
 .mu-check { font-size: 26px; color: var(--text-3); }
 .mu-spk.on .mu-check { color: #fff; }
 .mu-vol { display: flex; align-items: center; gap: 10px; padding: 0 16px 8px 60px; font-size: 18px; color: var(--text-2); }
-.mu-vol input { flex: 1; height: 28px; accent-color: #fff; }
+.mu-vol input { flex: 1; height: 34px; accent-color: #fff; touch-action: none; }
 .mu-airplay { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px 60px; padding: 8px 14px; border-radius: 99px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
 .mu-hint { padding: 0 16px 12px 60px; font-size: 13px; color: var(--text-2); }
 .mu-tabs { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.2); }

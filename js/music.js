@@ -320,40 +320,80 @@ function buildPanel(body) {
     return 'Not playing';
   };
 
-  let sliding = null;
   const sendVol = throttle((id, val) => ctx.call('media_player', 'volume_set', { entity_id: id, volume_level: val / 100 }), 300);
+
+  // Rows are built once per speaker and then updated in place: speakers report changes
+  // every few seconds while playing, and rebuilding would throw away a slider mid-drag.
+  const rowsById = new Map();
+  let touching = null; // the speaker whose volume slider is under a finger right now
+  const makeRow = (id) => {
+    const row = h('div', 'mu-spk');
+    const top = h('button', 'mu-spk-top', '<i class="mdi mu-spk-icon"></i><span class="mu-spk-text"><b></b><small></small></span><i class="mdi mu-check"></i>');
+    top.addEventListener('click', () => toggle(id));
+    const extra = h('div', 'mu-spk-extra');
+    row.append(top, extra);
+    const r = { row, top, extra, mode: null, input: null };
+    rowsById.set(id, r);
+    return r;
+  };
+  const volumeControl = (r, id, e) => {
+    const vol = h('div', 'mu-vol', '<i class="mdi mdi-volume-low"></i><input type="range" min="0" max="100" step="1"><i class="mdi mdi-volume-high"></i>');
+    const input = vol.querySelector('input');
+    input.setAttribute('aria-label', `${nameOf(e)} volume`);
+    const release = () => { setTimeout(() => { if (touching === id) touching = null; }, 1200); };
+    input.addEventListener('pointerdown', () => { touching = id; });
+    input.addEventListener('touchstart', () => { touching = id; }, { passive: true });
+    input.addEventListener('input', () => { touching = id; sendVol(id, Number(input.value)); });
+    input.addEventListener('change', () => { sendVol(id, Number(input.value)); release(); });
+    input.addEventListener('pointerup', release);
+    input.addEventListener('touchend', release);
+    input.addEventListener('pointercancel', release);
+    r.input = input;
+    return vol;
+  };
 
   const paintSpeakers = () => {
     const sel = selected();
     const ids = [IPAD, ...speakers().map((e) => e.entity_id)];
-    spk.replaceChildren(...ids.map((id) => {
+    const rows = ids.map((id) => {
+      const r = rowsById.get(id) || makeRow(id);
       const e = id === IPAD ? null : ctx.state(id);
       const on = sel.includes(id);
-      const row = h('div', `mu-spk${on ? ' on' : ''}${id !== IPAD && down(e) ? ' off' : ''}`);
-      const top = h('button', 'mu-spk-top', `<i class="mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon"></i><span class="mu-spk-text"><b></b><small></small></span><i class="mdi ${on ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'} mu-check"></i>`);
-      top.querySelector('b').textContent = id === IPAD ? 'This iPad' : nameOf(e);
-      top.querySelector('small').textContent = statusOf(id);
-      top.disabled = id !== IPAD && down(e);
-      top.addEventListener('click', () => toggle(id));
-      row.appendChild(top);
-      if (on && id === IPAD) {
-        const air = h('button', 'mu-airplay', '<i class="mdi mdi-cast-audio"></i><span></span>');
-        air.querySelector('span').textContent = ipadOnAirPlay() ? 'Playing on an AirPlay speaker — change' : 'Send to an AirPlay speaker…';
-        air.addEventListener('click', showAirPlay);
-        if (player().webkitShowPlaybackTargetPicker) row.appendChild(air);
-        row.appendChild(h('div', 'mu-hint', 'Volume: the iPad’s own buttons'));
-      } else if (on && e?.attributes.volume_level != null) {
-        const vol = h('div', 'mu-vol', '<i class="mdi mdi-volume-low"></i><input type="range" min="0" max="100" step="1"><i class="mdi mdi-volume-high"></i>');
-        const input = vol.querySelector('input');
-        input.setAttribute('aria-label', `${nameOf(e)} volume`);
-        input.value = sliding?.id === id ? sliding.value : Math.round(e.attributes.volume_level * 100);
-        input.addEventListener('input', () => { sliding = { id, value: input.value }; sendVol(id, Number(input.value)); });
-        input.addEventListener('change', () => { sendVol(id, Number(input.value)); setTimeout(() => { if (sliding?.id === id) sliding = null; }, 1500); });
-        row.appendChild(vol);
+      const off = id !== IPAD && down(e);
+      r.row.className = `mu-spk${on ? ' on' : ''}${off ? ' off' : ''}`;
+      r.top.disabled = off;
+      r.top.querySelector('.mu-spk-icon').className = `mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon`;
+      r.top.querySelector('.mu-check').className = `mdi ${on ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'} mu-check`;
+      r.top.querySelector('b').textContent = id === IPAD ? 'This iPad' : nameOf(e);
+      r.top.querySelector('small').textContent = statusOf(id);
+
+      // What goes under the name: AirPlay for the iPad, a volume slider for a speaker.
+      const mode = !on ? 'none' : id === IPAD ? 'ipad' : e?.attributes.volume_level != null ? 'volume' : 'none';
+      if (mode !== r.mode) {
+        r.mode = mode;
+        r.input = null;
+        r.extra.replaceChildren();
+        if (mode === 'ipad') {
+          const air = h('button', 'mu-airplay', '<i class="mdi mdi-cast-audio"></i><span></span>');
+          air.addEventListener('click', showAirPlay);
+          if (player().webkitShowPlaybackTargetPicker) r.extra.appendChild(air);
+          r.extra.appendChild(h('div', 'mu-hint', 'Volume: the iPad’s own buttons'));
+        } else if (mode === 'volume') {
+          r.extra.appendChild(volumeControl(r, id, e));
+        }
       }
-      return row;
-    }));
+      if (mode === 'ipad') {
+        const label = r.extra.querySelector('.mu-airplay span');
+        if (label) label.textContent = ipadOnAirPlay() ? 'Playing on an AirPlay speaker — change' : 'Send to an AirPlay speaker…';
+      }
+      if (mode === 'volume' && r.input && touching !== id) r.input.value = Math.round(e.attributes.volume_level * 100);
+      return r.row;
+    });
+    // Only touch the list itself if the set or order of rows changed.
+    const same = rows.length === spk.children.length && rows.every((row, i) => spk.children[i] === row);
+    if (!same) spk.replaceChildren(...rows);
   };
+
 
   /* ----- music to choose from, as cards ----- */
   // Music Assistant speakers: Search and Library (Apple Music) plus Radio.
