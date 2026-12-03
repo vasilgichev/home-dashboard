@@ -52,17 +52,13 @@ window.DASHBOARD_CONFIG = {
   music: {
     speakers: [
       'media_player.sonos_living_room',
-      'media_player.unnamed_room',
-      'media_player.unnamed_room_2',
       'media_player.unnamed_room_4',
       'media_player.unnamed_room_3',
       'media_player.sonos_move_2',
       'media_player.kitchen_homepod_mini',
     ],
     names: {
-      'media_player.sonos_living_room': 'Living Room',
-      'media_player.unnamed_room': 'Era 300 (1)',
-      'media_player.unnamed_room_2': 'Era 300 (2)',
+      'media_player.sonos_living_room': 'Living Room', // the Arc, with its two Era 300 surrounds
       'media_player.unnamed_room_4': 'Master Bedroom',
       'media_player.unnamed_room_3': 'Garage',
       'media_player.sonos_move_2': 'Garden (Move)',
@@ -121,6 +117,8 @@ window.DASHBOARD_CONFIG = {
   // Entities and rooms you never want to see.
   hiddenEntities: [
     'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
+    'media_player.unnamed_room', // Era 300 surrounds: they play with the Arc
+    'media_player.unnamed_room_2',
   ],
   hiddenAreas: [],
 
