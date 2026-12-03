@@ -11,7 +11,19 @@ let target = null; // where new music goes: a speaker's entity_id or IPAD
 let panel = null; // the open Music panel's repaint function
 const tiles = new Set();
 
-/* ---------------- the iPad's own player ---------------- */
+/* ---------------- this device's own player ---------------- */
+
+/** "iPad", "Mac" or "iPhone": what the dashboard is running on, for labels. */
+const DEVICE = (() => {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPod/.test(ua)) return 'iPhone';
+  // iPads ask for desktop pages and say "Macintosh"; a touch screen gives them away.
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/Macintosh/.test(ua)) return 'Mac';
+  return 'device';
+})();
+const THIS_DEVICE = `This ${DEVICE}`;
+
 
 const ipad = { station: null, audio: null, airplay: false };
 
@@ -73,7 +85,7 @@ async function playOnIpad(item) {
 function showAirPlay() {
   const a = player();
   if (a.webkitShowPlaybackTargetPicker) a.webkitShowPlaybackTargetPicker();
-  else ctx.toast('AirPlay is only available in Safari on the iPad');
+  else ctx.toast('AirPlay is only available in Safari');
 }
 
 /* ---------------- speakers ---------------- */
@@ -133,7 +145,7 @@ function info(id) {
   if (id === IPAD) {
     return {
       title: ipad.station?.title || 'Radio',
-      sub: ipadOnAirPlay() ? 'This iPad · AirPlay' : 'This iPad',
+      sub: ipadOnAirPlay() ? `${THIS_DEVICE} · AirPlay` : THIS_DEVICE,
       art: ipad.station?.thumbnail || '',
       playing: ipadPlaying(),
       icon: 'mdi-radio',
@@ -307,7 +319,7 @@ function buildPanel(body) {
   const statusOf = (id) => {
     if (id === IPAD) {
       if (ipadPlaying()) return ipadOnAirPlay() ? `${ipad.station?.title || 'Radio'} · via AirPlay` : ipad.station?.title || 'Playing';
-      return 'Radio from this iPad';
+      return `Radio from this ${DEVICE}`;
     }
     const e = ctx.state(id);
     if (down(e)) return 'Not responding';
@@ -364,7 +376,7 @@ function buildPanel(body) {
       r.top.disabled = off;
       r.top.querySelector('.mu-spk-icon').className = `mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon`;
       r.top.querySelector('.mu-check').className = `mdi ${on ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'} mu-check`;
-      r.top.querySelector('b').textContent = id === IPAD ? 'This iPad' : nameOf(e);
+      r.top.querySelector('b').textContent = id === IPAD ? THIS_DEVICE : nameOf(e);
       r.top.querySelector('small').textContent = statusOf(id);
 
       // What goes under the name: AirPlay for the iPad, a volume slider for a speaker.
@@ -377,7 +389,7 @@ function buildPanel(body) {
           const air = h('button', 'mu-airplay', '<i class="mdi mdi-cast-audio"></i><span></span>');
           air.addEventListener('click', showAirPlay);
           if (player().webkitShowPlaybackTargetPicker) r.extra.appendChild(air);
-          r.extra.appendChild(h('div', 'mu-hint', 'Volume: the iPad’s own buttons'));
+          r.extra.appendChild(h('div', 'mu-hint', `Volume: the ${DEVICE}’s own controls`));
         } else if (mode === 'volume') {
           r.extra.appendChild(volumeControl(r, id, e));
         }
@@ -561,7 +573,8 @@ function buildPanel(body) {
 
   // Safari leaves full screen whenever the iPad's own keyboard appears, so in Safari the
   // search box uses this keyboard instead. (From the Home Screen, the iPad's is fine.)
-  const ownKeys = !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  // Touch screens only: on a Mac the real keyboard is used.
+  const ownKeys = navigator.maxTouchPoints > 1 && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
   const LAYOUTS = {
     latin: { label: 'АБВ', rows: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'] },
     cyrillic: { label: 'ABC', rows: ['1234567890', 'явертъуиоп', 'асдфгхйклшщ', 'зьцжбнмчю'] },
@@ -628,7 +641,7 @@ function buildPanel(body) {
     art.querySelector('i').className = `mdi ${idle ? 'mdi-music' : i.icon}`;
     body.querySelector('.mu-title').textContent = pending ? `Starting ${pending.title}…` : idle ? 'Nothing playing' : i.title;
     art.classList.toggle('starting', !!pending);
-    const where = id === IPAD ? 'This iPad' : selected().map((x) => nameOf(ctx.state(x) || { entity_id: x, attributes: {} })).join(' + ');
+    const where = id === IPAD ? THIS_DEVICE : selected().map((x) => nameOf(ctx.state(x) || { entity_id: x, attributes: {} })).join(' + ');
     body.querySelector('.mu-sub').textContent = idle ? `Choose music below to play on ${where}` : [id === IPAD ? 'Radio' : ctx.state(id)?.attributes.media_artist, where].filter(Boolean).join(' · ');
     play.querySelector('i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
     play.disabled = idle;
