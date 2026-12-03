@@ -1130,3 +1130,21 @@ button {
 .mu-key.wide { flex: 1.6 1 0; max-width: 90px; font-size: 16px; font-weight: 600; }
 .mu-key.space { flex: 5 1 0; max-width: 320px; font-size: 16px; }
 .mu-key.done { background: #fff; color: #1c1c1e; text-shadow: none; }
+
+/* Speakers that are playing: equaliser bars instead of the icon, brighter song text that
+   scrolls when it doesn't fit. */
+.mu-spk-ico { position: relative; width: 30px; display: grid; place-items: center; flex: none; }
+.mu-eq { display: none; align-items: flex-end; gap: 2px; height: 18px; }
+.mu-eq span { width: 3px; height: 100%; border-radius: 2px; background: #FF2D55; transform-origin: bottom; animation: eq 0.9s ease-in-out infinite; }
+.mu-eq span:nth-child(2) { animation-delay: -0.3s; }
+.mu-eq span:nth-child(3) { animation-delay: -0.6s; }
+.mu-eq span:nth-child(4) { animation-delay: -0.15s; }
+.mu-spk.playing .mu-eq { display: flex; }
+.mu-spk.playing .mu-spk-icon { display: none; }
+.mu-spk.playing .mu-spk-text small { color: #fff; font-weight: 600; }
+.mu-spk-text small { display: block; }
+.mu-marq { display: inline-block; white-space: nowrap; }
+.mu-spk-text small.scroll { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.mu-spk-text small.scroll .mu-marq { animation: mu-marq var(--dur, 8s) ease-in-out infinite alternate; }
+@keyframes mu-marq { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--shift, 0)); } }
+@media (prefers-reduced-motion: reduce) { .mu-eq span, .mu-spk-text small.scroll .mu-marq { animation: none; } }

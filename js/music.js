@@ -324,7 +324,11 @@ function buildPanel(body) {
     const e = ctx.state(id);
     if (down(e)) return 'Not responding';
     const a = e.attributes;
-    if (e.state === 'playing') return a.media_title || recalled(id)?.title || 'Playing';
+    if (e.state === 'playing') {
+      const title = a.media_title || recalled(id)?.title;
+      const artist = a.media_artist || (!a.media_title && recalled(id)?.artist);
+      return title ? [title, artist].filter(Boolean).join(' · ') : 'Playing';
+    }
     if (e.state === 'paused' && a.media_title) return `Paused · ${a.media_title}`;
     const r = recalled(id);
     if (r) return `Paused · ${r.title}`;
@@ -340,7 +344,7 @@ function buildPanel(body) {
   let touching = null; // the speaker whose volume slider is under a finger right now
   const makeRow = (id) => {
     const row = h('div', 'mu-spk');
-    const top = h('button', 'mu-spk-top', '<i class="mdi mu-spk-icon"></i><span class="mu-spk-text"><b></b><small></small></span><i class="mdi mu-check"></i>');
+    const top = h('button', 'mu-spk-top', '<span class="mu-spk-ico"><i class="mdi mu-spk-icon"></i><span class="mu-eq"><span></span><span></span><span></span><span></span></span></span><span class="mu-spk-text"><b></b><small><span class="mu-marq"></span></small></span><i class="mdi mu-check"></i>');
     top.addEventListener('click', () => toggle(id));
     const extra = h('div', 'mu-spk-extra');
     row.append(top, extra);
@@ -377,7 +381,21 @@ function buildPanel(body) {
       r.top.querySelector('.mu-spk-icon').className = `mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon`;
       r.top.querySelector('.mu-check').className = `mdi ${on ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'} mu-check`;
       r.top.querySelector('b').textContent = id === IPAD ? THIS_DEVICE : nameOf(e);
-      r.top.querySelector('small').textContent = statusOf(id);
+      const live = id === IPAD ? ipadPlaying() : e?.state === 'playing';
+      r.row.classList.toggle('playing', live);
+      const text = statusOf(id);
+      const marq = r.top.querySelector('.mu-marq');
+      if (marq.textContent !== text) {
+        marq.textContent = text;
+        // Too long to fit? Let it scroll gently back and forth so the whole title shows.
+        requestAnimationFrame(() => {
+          const box = marq.parentElement;
+          const over = marq.scrollWidth - box.clientWidth;
+          box.classList.toggle('scroll', over > 4);
+          marq.style.setProperty('--shift', `${-(over + 12)}px`);
+          marq.style.setProperty('--dur', `${Math.max(6, over / 25 + 4)}s`);
+        });
+      }
 
       // What goes under the name: AirPlay for the iPad, a volume slider for a speaker.
       const mode = !on ? 'none' : id === IPAD ? 'ipad' : e?.attributes.volume_level != null ? 'volume' : 'none';
