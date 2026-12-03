@@ -7,6 +7,8 @@ const M = await import(`./model.js${v}`);
 
 let ctx = null; // { config, state, call, conn, url, toast, openPanel, closeSheet, bindPress, every }
 const IPAD = 'ipad';
+/** Whether this device itself is offered as a player (radio only). Off unless config.music.localPlayer. */
+const localPlayer = () => !!ctx?.config.music?.localPlayer;
 let target = null; // where new music goes: a speaker's entity_id or IPAD
 let panel = null; // the open Music panel's repaint function
 const tiles = new Set();
@@ -241,8 +243,8 @@ function throttle(fn, ms) {
 }
 
 export function openMusic() {
-  if (!target || (target !== IPAD && down(ctx.state(target)))) {
-    target = nowPlaying() || speakers().find((e) => !down(e))?.entity_id || IPAD;
+  if (!target || (target === IPAD && !localPlayer()) || (target !== IPAD && down(ctx.state(target)))) {
+    target = nowPlaying() || speakers().find((e) => !down(e))?.entity_id || (localPlayer() ? IPAD : speakers()[0]?.entity_id);
   }
   const parts = ctx.openPanel('Music', (body) => buildPanel(body));
   parts.setHeader('Music', '', 'mdi-music', '#FF2D55');
@@ -370,7 +372,7 @@ function buildPanel(body) {
 
   const paintSpeakers = () => {
     const sel = selected();
-    const ids = [IPAD, ...speakers().map((e) => e.entity_id)];
+    const ids = [...(localPlayer() || ipadPlaying() ? [IPAD] : []), ...speakers().map((e) => e.entity_id)];
     const rows = ids.map((id) => {
       const r = rowsById.get(id) || makeRow(id);
       const e = id === IPAD ? null : ctx.state(id);
