@@ -47,6 +47,29 @@ window.DASHBOARD_CONFIG = {
     confirm: true,
   },
 
+  // Music tile on the home face: the speakers it can play on (Sonos can also be
+  // grouped). names = how to show them. "This iPad" (radio + AirPlay) is always there.
+  music: {
+    speakers: [
+      'media_player.sonos_living_room',
+      'media_player.unnamed_room',
+      'media_player.unnamed_room_2',
+      'media_player.unnamed_room_4',
+      'media_player.unnamed_room_3',
+      'media_player.sonos_move_2',
+      'media_player.kitchen_homepod_mini',
+    ],
+    names: {
+      'media_player.sonos_living_room': 'Living Room',
+      'media_player.unnamed_room': 'Era 300 (1)',
+      'media_player.unnamed_room_2': 'Era 300 (2)',
+      'media_player.unnamed_room_4': 'Master Bedroom',
+      'media_player.unnamed_room_3': 'Garage',
+      'media_player.sonos_move_2': 'Garden (Move)',
+      'media_player.kitchen_homepod_mini': 'Kitchen HomePod',
+    },
+  },
+
   // Tiles on the home face, in order. Leave empty to pick automatically
   // (thermostat, clock, camera, weather, scenes, then lights, locks…).
   favorites: [

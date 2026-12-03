@@ -40,7 +40,9 @@ const ENTITIES = [
   e('light.living_room_ceiling', 'on', { friendly_name: 'Living Room Ceiling Light', brightness: 204, color_mode: 'color_temp', color_temp_kelvin: 3000, supported_color_modes: ['color_temp'], min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 }, 'living_room'),
   e('light.living_room_floor_lamp', 'on', { friendly_name: 'Living Room Floor Lamp', brightness: 150, color_mode: 'hs', rgb_color: [255, 147, 76], supported_color_modes: ['hs', 'color_temp'] }, 'living_room'),
   e('media_player.living_room_tv', 'playing', { friendly_name: 'Living Room TV', device_class: 'tv', media_title: 'Planet Earth III', media_artist: 'BBC', volume_level: 0.32, is_volume_muted: false, supported_features: 152463 }, 'living_room'),
-  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463 }, 'living_room'),
+  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463, group_members: ['media_player.living_room_speaker'] }, 'living_room'),
+  e('media_player.kitchen_speaker', 'idle', { friendly_name: 'Kitchen', device_class: 'speaker', volume_level: 0.25, supported_features: 152463, group_members: ['media_player.kitchen_speaker'] }, 'kitchen'),
+  e('media_player.bedroom_speaker', 'idle', { friendly_name: 'Bedroom HomePod', device_class: 'speaker', volume_level: 0.3, supported_features: 152463 }, 'bedroom'),
   e('climate.living_room', 'heat', { friendly_name: 'Living Room Thermostat', current_temperature: 20.5, temperature: 21.5, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, current_humidity: 46 }, 'living_room'),
   e('cover.living_room_blinds', 'open', { friendly_name: 'Living Room Blinds', device_class: 'blind', current_position: 60, supported_features: 15 }, 'living_room'),
   e('sensor.living_room_temperature', '20.5', { friendly_name: 'Living Room Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'living_room'),
@@ -117,6 +119,21 @@ export const DEMO_GROUPS = [
 
 export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', camera: 'camera.garage', seconds: 4 };
 
+export const DEMO_MUSIC = {
+  speakers: ['media_player.living_room_speaker', 'media_player.kitchen_speaker', 'media_player.bedroom_speaker'],
+  names: { 'media_player.living_room_speaker': 'Living Room' },
+};
+
+// One second of silence, so the demo's "radio" can really play.
+const SILENCE = `data:audio/wav;base64,${btoa(String.fromCharCode(...[82, 73, 70, 70, 36, 0, 1, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 0, 0, 1, 0]) + String.fromCharCode(128).repeat(65536))}`;
+const station = (id, title) => ({ title, media_content_id: `media-source://radio_browser/${id}`, media_content_type: 'audio/mpeg', can_play: true, can_expand: false, thumbnail: null });
+const RADIO = [station('a', 'Jazz FM'), station('b', 'Classic Rock 101'), station('c', 'BBC Radio 4'), station('d', 'Lo-fi Beats')];
+const FAVOURITES = [
+  { title: 'Morning Coffee', media_content_type: 'favorite_item_id', media_content_id: 'FV:1', can_play: true, can_expand: false },
+  { title: 'Dinner Party', media_content_type: 'favorite_item_id', media_content_id: 'FV:2', can_play: true, can_expand: false },
+  { title: 'Playlists', media_content_type: 'favorites_folder', media_content_id: 'object.container.playlistContainer', can_play: false, can_expand: true },
+];
+
 export class DemoConnection extends EventTarget {
   constructor() {
     super();
@@ -139,6 +156,16 @@ export class DemoConnection extends EventTarget {
   async getEntityRegistry() {
     return Object.entries(this.areaOf).map(([entity_id, area_id]) => ({ entity_id, area_id }));
   }
+
+  async browseMedia(entityId, type, id) {
+    await new Promise((r) => setTimeout(r, 150));
+    if (id === 'object.container.playlistContainer') return { children: [{ title: 'Road Trip', media_content_type: 'playlist', media_content_id: 'PL:1', can_play: true }] };
+    return { children: FAVOURITES };
+  }
+
+  async browseSource() { await new Promise((r) => setTimeout(r, 150)); return { children: RADIO }; }
+  async resolveSource() { return { url: SILENCE, mime_type: 'audio/wav' }; }
+  async signPath(path) { return path; }
 
   set(id, state, attrs = {}) {
     const old = this.states.get(id);
@@ -201,6 +228,21 @@ export class DemoConnection extends EventTarget {
         const m = data.hvac_mode;
         const action = m === 'off' ? 'off' : m === 'heat' ? 'heating' : m === 'cool' ? 'cooling' : 'idle';
         return this.set(id, m, { hvac_action: action });
+      }
+      case 'media_player.play_media': {
+        const fav = [...FAVOURITES, ...RADIO].find((x) => x.media_content_id === data.media_content_id);
+        return this.set(id, 'playing', { media_title: fav?.title || 'Road Trip', media_artist: data.media_content_type === 'music' ? 'Radio' : 'Sonos Favourite' });
+      }
+      case 'media_player.join': {
+        const all = [id, ...(data.group_members || [])];
+        all.forEach((m) => this.set(m, null, { group_members: all }));
+        return undefined;
+      }
+      case 'media_player.unjoin': {
+        const lead = this.states.get(id).attributes.group_members[0];
+        const rest = this.states.get(lead).attributes.group_members.filter((m) => m !== id);
+        rest.forEach((m) => this.set(m, null, { group_members: rest }));
+        return this.set(id, null, { group_members: [id] });
       }
       case 'media_player.media_play_pause': return this.set(id, s.state === 'playing' ? 'paused' : 'playing');
       case 'media_player.media_play': return this.set(id, 'playing');

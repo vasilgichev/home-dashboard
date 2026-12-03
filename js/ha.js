@@ -265,6 +265,22 @@ export class HAConnection extends EventTarget {
   getDevices() { return this.send({ type: 'config/device_registry/list' }); }
   getEntityRegistry() { return this.send({ type: 'config/entity_registry/list' }); }
 
+  /** A speaker's own library (e.g. Sonos favourites). Without type/id: its top level. */
+  browseMedia(entityId, type, id) {
+    const msg = { type: 'media_player/browse_media', entity_id: entityId };
+    if (type != null) Object.assign(msg, { media_content_type: type, media_content_id: id ?? '' });
+    return this.send(msg);
+  }
+
+  /** Home Assistant's media sources, e.g. media-source://radio_browser. */
+  browseSource(id) { return this.send({ type: 'media_source/browse_media', media_content_id: id }); }
+
+  /** A playable address for a media source item (for the iPad's own player). */
+  resolveSource(id) { return this.send({ type: 'media_source/resolve_media', media_content_id: id, expires: 3600 }); }
+
+  /** A signed address for a Home Assistant picture that otherwise needs a login. */
+  async signPath(path) { return (await this.send({ type: 'auth/sign_path', path, expires: 86400 })).path; }
+
   callService(domain, service, data = {}) {
     const { entity_id, ...serviceData } = data;
     return this.send({
