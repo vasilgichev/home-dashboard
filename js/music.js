@@ -63,7 +63,11 @@ const cfg = () => ctx.config.music || {};
 export const musicEnabled = () => (cfg().speakers || []).some((id) => ctx.state(id));
 const speakers = () => (cfg().speakers || []).map((id) => ctx.state(id)).filter(Boolean);
 const nameOf = (e) => cfg().names?.[e.entity_id] || e.attributes.friendly_name || e.entity_id;
+/** Music Assistant's own speakers (they report which queue they play). */
+const isMA = (e) => !!e && ('mass_player_type' in e.attributes || 'active_queue' in e.attributes);
 const canGroup = (e) => Array.isArray(e.attributes.group_members);
+/** Speakers can only be grouped within the same system (Music Assistant or Sonos). */
+const sameSystem = (a, b) => isMA(a) === isMA(b);
 const down = (e) => !e || e.state === 'unavailable';
 /** The speaker that leads its group (Sonos reports the leader first). */
 const leaderOf = (e) => (canGroup(e) && e.attributes.group_members[0]) || e.entity_id;
@@ -238,7 +242,7 @@ function buildPanel(body) {
       return;
     }
     // Add it to what's playing when both can share (Sonos); otherwise switch to it.
-    if (e && lead && target !== IPAD && canGroup(e) && canGroup(lead) && busy(lead.entity_id)) {
+    if (e && lead && target !== IPAD && canGroup(e) && canGroup(lead) && sameSystem(e, lead) && busy(lead.entity_id)) {
       ctx.call('media_player', 'join', { entity_id: lead.entity_id, group_members: [id] });
       return;
     }
@@ -296,24 +300,64 @@ function buildPanel(body) {
     }));
   };
 
-  /* ----- music to choose from: favourites and radio, as cards ----- */
+  /* ----- music to choose from, as cards ----- */
+  // Music Assistant speakers: Search and Library (Apple Music) plus Radio.
+  // Other speakers: their own favourites (Sonos) plus Radio. The iPad: Radio.
   let tab = null;
   let stack = [];
+  let kind = 'playlist';
+  let query = '';
+  const searchBar = h('div', 'mu-search', '<i class="mdi mdi-magnify"></i><input type="search" placeholder="Artists, songs, albums, playlists" enterkeyhint="search" autocomplete="off" autocorrect="off">');
+  const searchInput = searchBar.querySelector('input');
+  const kinds = h('div', 'mu-kinds');
+  shelf.before(searchBar, kinds);
+
   const children = (r) => (r?.children || []).filter((c) => c.can_play || c.can_expand);
   const browseSource = async (id) => children(await ctx.conn().browseSource(id));
   const browseSpeaker = async (type, id) => children(await ctx.conn().browseMedia(leader(), type, id));
+  const asCards = (items, how) => items.map((item) => ({
+    title: item.title,
+    thumbnail: item.thumbnail,
+    icon: item.can_play ? (how === 'radio' ? 'mdi-radio' : 'mdi-music') : 'mdi-folder-music',
+    play: item.can_play ? () => playBrowsed(item, how) : null,
+    open: item.can_expand ? () => ({ title: item.title, load: async () => asCards(how === 'radio' ? await browseSource(item.media_content_id) : await browseSpeaker(item.media_content_type, item.media_content_id), how) }) : null,
+  }));
   const favourites = async () => {
     try {
-      return await browseSpeaker('favorites', '');
+      return asCards(await browseSpeaker('favorites', ''), 'favourites');
     } catch {
       const root = await ctx.conn().browseMedia(leader());
       const fav = (root.children || []).find((c) => /favou?rite/i.test(c.title));
-      return fav ? browseSpeaker(fav.media_content_type, fav.media_content_id) : [];
+      return fav ? asCards(await browseSpeaker(fav.media_content_type, fav.media_content_id), 'favourites') : [];
     }
   };
   const radio = async () => {
-    try { return await browseSource('media-source://radio_browser/popular'); } catch { return browseSource('media-source://radio_browser'); }
+    let items;
+    try { items = await browseSource('media-source://radio_browser/popular'); } catch { items = await browseSource('media-source://radio_browser'); }
+    return asCards(items, 'radio');
   };
+
+  // Music Assistant: its search and library, played with music_assistant.play_media.
+  const KIND_LABEL = { playlist: 'Playlists', album: 'Albums', artist: 'Artists', track: 'Songs', radio: 'Stations' };
+  const maCard = (item) => ({
+    title: item.name,
+    sub: [KIND_LABEL[item.media_type]?.replace(/s$/, ''), (item.artists || []).map((a) => a.name).join(', ')].filter(Boolean).join(' · '),
+    thumbnail: typeof item.image === 'string' ? item.image : item.image?.path,
+    icon: { artist: 'mdi-account-music', album: 'mdi-album', playlist: 'mdi-playlist-music', radio: 'mdi-radio' }[item.media_type] || 'mdi-music',
+    play: () => ctx.call('music_assistant', 'play_media', { entity_id: leader(), media_id: item.uri, media_type: item.media_type, enqueue: 'replace' }),
+  });
+  const assistant = () => cfg().assistant;
+  const library = async () => {
+    const r = await ctx.conn().callServiceResponse('music_assistant', 'get_library', { config_entry_id: assistant(), media_type: kind, limit: 60, order_by: kind === 'track' ? 'timestamp_added_desc' : 'name' });
+    return (r?.items || []).map(maCard);
+  };
+  const search = async () => {
+    if (query.trim().length < 2) return null;
+    const r = await ctx.conn().callServiceResponse('music_assistant', 'search', { config_entry_id: assistant(), name: query.trim(), limit: 8 });
+    // Best matches first: artists and albums, then playlists, then songs and stations.
+    return ['artists', 'albums', 'playlists', 'tracks', 'radio'].flatMap((k) => (r?.[k] || []).map(maCard));
+  };
+
   const thumb = async (img, src) => {
     if (!src) return;
     try { img.src = src.startsWith('/') ? ctx.url(await ctx.conn().signPath(src)) : src; } catch { /* keep the icon */ }
@@ -324,28 +368,31 @@ function buildPanel(body) {
     try {
       const items = await level.load();
       if (stack[stack.length - 1] !== level) return;
+      if (items === null) { shelf.replaceChildren(h('div', 'mu-empty', 'Type to search Apple Music.')); return; }
       showCards(items);
     } catch (err) {
-      const msg = tab === 'favourites' ? 'This speaker has no favourites to show.' : `Couldn't load stations (${err.message}).`;
+      if (stack[stack.length - 1] !== level) return;
+      const msg = tab === 'favourites' ? 'This speaker has no favourites to show.' : `Couldn't load this (${err.message}).`;
       shelf.replaceChildren(h('div', 'mu-empty', ''));
       shelf.firstChild.textContent = msg;
     }
   };
-  const showCards = (items) => {
-    if (!items.length) { shelf.replaceChildren(h('div', 'mu-empty', 'Nothing here yet.')); return; }
-    shelf.replaceChildren(...items.slice(0, 60).map((item) => {
-      const card = h('button', 'mu-card', `<span class="mu-cover"><i class="mdi ${item.can_play ? (tab === 'radio' ? 'mdi-radio' : 'mdi-music') : 'mdi-folder-music'}"></i><img alt=""></span><span class="mu-card-title"></span>`);
-      card.querySelector('.mu-card-title').textContent = item.title;
+  const showCards = (cards) => {
+    if (!cards.length) { shelf.replaceChildren(h('div', 'mu-empty', tab === 'search' ? 'No matches.' : 'Nothing here yet.')); return; }
+    shelf.replaceChildren(...cards.slice(0, 60).map((c) => {
+      const card = h('button', 'mu-card', `<span class="mu-cover"><i class="mdi ${c.icon}"></i><img alt=""></span><span class="mu-card-title"></span><span class="mu-card-sub"></span>`);
+      card.querySelector('.mu-card-title').textContent = c.title;
+      card.querySelector('.mu-card-sub').textContent = c.sub || '';
       const img = card.querySelector('img');
       img.addEventListener('load', () => card.classList.add('has-cover'));
-      thumb(img, item.thumbnail);
+      thumb(img, c.thumbnail);
       card.addEventListener('click', () => {
-        if (item.can_play) {
-          playItem(item);
+        if (c.play) {
+          c.play();
           card.classList.add('started');
           setTimeout(() => card.classList.remove('started'), 900);
-        } else if (item.can_expand) {
-          const level = { title: item.title, load: () => (tab === 'radio' ? browseSource(item.media_content_id) : browseSpeaker(item.media_content_type, item.media_content_id)) };
+        } else if (c.open) {
+          const level = c.open();
           stack.push(level);
           openLevel(level);
         }
@@ -363,28 +410,53 @@ function buildPanel(body) {
     } else {
       libTitle.textContent = 'Choose music';
     }
+    searchBar.hidden = tab !== 'search';
+    kinds.hidden = tab !== 'library';
   };
+  const paintKinds = () => {
+    kinds.replaceChildren(...Object.keys(KIND_LABEL).filter((k) => k !== 'radio').map((k) => {
+      const b = h('button', `mu-kind${k === kind ? ' on' : ''}`, KIND_LABEL[k]);
+      b.addEventListener('click', () => { kind = k; paintKinds(); showTab('library'); });
+      return b;
+    }));
+  };
+  const LOADERS = { favourites, radio, library, search };
+  const TAB_LABEL = { search: 'Search', library: 'Library', favourites: 'Favourites', radio: 'Radio' };
   const showTab = (name) => {
     tab = name;
-    stack = [{ title: name === 'radio' ? 'Radio' : 'Favourites', load: name === 'radio' ? radio : favourites }];
+    stack = [{ title: TAB_LABEL[name], load: LOADERS[name] }];
     paintTabs();
     openLevel(stack[0]);
+    if (name === 'search' && !query) setTimeout(() => searchInput.focus(), 50);
+  };
+  const wantTabs = () => {
+    if (target === IPAD) return ['radio'];
+    const lead = ctx.state(leader());
+    return lead && isMA(lead) && assistant() ? ['search', 'library', 'radio'] : ['favourites', 'radio'];
   };
   const paintTabs = () => {
-    const want = target === IPAD ? ['radio'] : ['favourites', 'radio'];
+    const want = wantTabs();
     tabs.replaceChildren(...want.map((t) => {
-      const b = h('button', `mu-tab${t === tab ? ' on' : ''}`, t === 'radio' ? 'Radio' : 'Favourites');
+      const b = h('button', `mu-tab${t === tab ? ' on' : ''}`, TAB_LABEL[t]);
       b.addEventListener('click', () => { if (t !== tab || stack.length > 1) showTab(t); });
       return b;
     }));
     if (!want.includes(tab)) showTab(want[0]);
   };
+  let searchTimer = null;
+  searchInput.addEventListener('input', () => {
+    query = searchInput.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { if (tab === 'search') { stack = [stack[0]]; openLevel(stack[0]); } }, 450);
+  });
+  searchInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { clearTimeout(searchTimer); searchInput.blur(); openLevel(stack[0]); } });
+  paintKinds();
 
-  const playItem = (item) => {
-    if (target === IPAD) { if (tab === 'radio') playOnIpad(item); return; }
+  const playBrowsed = (item, how) => {
+    if (target === IPAD) { if (how === 'radio') playOnIpad(item); return; }
     ctx.call('media_player', 'play_media', {
       entity_id: leader(),
-      media_content_type: tab === 'radio' ? 'music' : item.media_content_type,
+      media_content_type: how === 'radio' ? 'music' : item.media_content_type,
       media_content_id: item.media_content_id,
     });
   };

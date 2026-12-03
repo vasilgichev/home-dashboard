@@ -40,8 +40,8 @@ const ENTITIES = [
   e('light.living_room_ceiling', 'on', { friendly_name: 'Living Room Ceiling Light', brightness: 204, color_mode: 'color_temp', color_temp_kelvin: 3000, supported_color_modes: ['color_temp'], min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 }, 'living_room'),
   e('light.living_room_floor_lamp', 'on', { friendly_name: 'Living Room Floor Lamp', brightness: 150, color_mode: 'hs', rgb_color: [255, 147, 76], supported_color_modes: ['hs', 'color_temp'] }, 'living_room'),
   e('media_player.living_room_tv', 'playing', { friendly_name: 'Living Room TV', device_class: 'tv', media_title: 'Planet Earth III', media_artist: 'BBC', volume_level: 0.32, is_volume_muted: false, supported_features: 152463 }, 'living_room'),
-  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463, group_members: ['media_player.living_room_speaker'] }, 'living_room'),
-  e('media_player.kitchen_speaker', 'idle', { friendly_name: 'Kitchen', device_class: 'speaker', volume_level: 0.25, supported_features: 152463, group_members: ['media_player.kitchen_speaker'] }, 'kitchen'),
+  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463, group_members: ['media_player.living_room_speaker'], active_queue: 'q1', mass_player_type: 'player' }, 'living_room'),
+  e('media_player.kitchen_speaker', 'idle', { friendly_name: 'Kitchen', device_class: 'speaker', volume_level: 0.25, supported_features: 152463, group_members: ['media_player.kitchen_speaker'], active_queue: 'q2', mass_player_type: 'player' }, 'kitchen'),
   e('media_player.bedroom_speaker', 'idle', { friendly_name: 'Bedroom HomePod', device_class: 'speaker', volume_level: 0.3, supported_features: 152463 }, 'bedroom'),
   e('climate.living_room', 'heat', { friendly_name: 'Living Room Thermostat', current_temperature: 20.5, temperature: 21.5, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, current_humidity: 46 }, 'living_room'),
   e('cover.living_room_blinds', 'open', { friendly_name: 'Living Room Blinds', device_class: 'blind', current_position: 60, supported_features: 15 }, 'living_room'),
@@ -120,6 +120,7 @@ export const DEMO_GROUPS = [
 export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', camera: 'camera.garage', seconds: 4 };
 
 export const DEMO_MUSIC = {
+  assistant: 'demo-assistant',
   speakers: ['media_player.living_room_speaker', 'media_player.kitchen_speaker', 'media_player.bedroom_speaker'],
   names: { 'media_player.living_room_speaker': 'Living Room' },
 };
@@ -164,6 +165,31 @@ export class DemoConnection extends EventTarget {
   }
 
   async browseSource() { await new Promise((r) => setTimeout(r, 150)); return { children: RADIO }; }
+  async callServiceResponse(domain, service, data) {
+    await new Promise((r) => setTimeout(r, 150));
+    const item = (media_type, name, artist) => ({ media_type, name, uri: `apple_music://${media_type}/${name.replace(/\W+/g, '_')}`, image: null, artists: artist ? [{ name: artist }] : [] });
+    if (service === 'get_library') {
+      const lib = {
+        playlist: [item('playlist', 'Chill Mix'), item('playlist', 'Favourites Mix'), item('playlist', 'Dinner Jazz')],
+        album: [item('album', 'Random Access Memories', 'Daft Punk'), item('album', 'Rumours', 'Fleetwood Mac')],
+        artist: [item('artist', 'Daft Punk'), item('artist', 'Fleetwood Mac')],
+        track: [item('track', 'Dreams', 'Fleetwood Mac'), item('track', 'Get Lucky', 'Daft Punk')],
+      };
+      return { items: lib[data.media_type] || [] };
+    }
+    if (service === 'search') {
+      const q = data.name.toLowerCase();
+      return {
+        artists: [item('artist', 'Coldplay')].filter((x) => x.name.toLowerCase().includes(q)),
+        albums: [item('album', 'Parachutes', 'Coldplay')].filter(() => 'coldplay parachutes'.includes(q)),
+        playlists: [],
+        tracks: [item('track', 'Yellow', 'Coldplay'), item('track', 'Clocks', 'Coldplay')].filter(() => 'coldplay yellow clocks'.includes(q)),
+        radio: [],
+      };
+    }
+    return {};
+  }
+
   async resolveSource() { return { url: SILENCE, mime_type: 'audio/wav' }; }
   async signPath(path) { return path; }
 
@@ -244,6 +270,8 @@ export class DemoConnection extends EventTarget {
         rest.forEach((m) => this.set(m, null, { group_members: rest }));
         return this.set(id, null, { group_members: [id] });
       }
+      case 'music_assistant.play_media':
+        return this.set(id, 'playing', { media_title: data.media_id.split('/').pop().replace(/_/g, ' '), media_artist: 'Apple Music' });
       case 'media_player.media_play_pause': return this.set(id, s.state === 'playing' ? 'paused' : 'playing');
       case 'media_player.media_play': return this.set(id, 'playing');
       case 'media_player.media_pause': return this.set(id, 'paused');

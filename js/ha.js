@@ -281,6 +281,12 @@ export class HAConnection extends EventTarget {
   /** A signed address for a Home Assistant picture that otherwise needs a login. */
   async signPath(path) { return (await this.send({ type: 'auth/sign_path', path, expires: 86400 })).path; }
 
+  /** A service that answers with data (e.g. music_assistant.search). */
+  async callServiceResponse(domain, service, serviceData = {}) {
+    const r = await this.send({ type: 'call_service', domain, service, service_data: serviceData, return_response: true });
+    return r?.response;
+  }
+
   callService(domain, service, data = {}) {
     const { entity_id, ...serviceData } = data;
     return this.send({

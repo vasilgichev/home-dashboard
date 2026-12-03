@@ -49,20 +49,23 @@ window.DASHBOARD_CONFIG = {
 
   // Music tile on the home face: the speakers it can play on (Sonos can also be
   // grouped). names = how to show them. "This iPad" (radio + AirPlay) is always there.
+  // assistant = the Music Assistant integration's entry ID, for Apple Music search and
+  // library. Its speakers (from Music Assistant) get Search/Library; others Favourites.
   music: {
+    assistant: '01M8YRF15DVRNZHSVJGXG83S73',
     speakers: [
-      'media_player.sonos_living_room',
-      'media_player.unnamed_room_4',
-      'media_player.unnamed_room_3',
+      'media_player.sonos_living_room_2',
+      'media_player.sonos_office',
+      'media_player.sonos_garage',
+      'media_player.homepod_mb',
       'media_player.sonos_move_2',
-      'media_player.kitchen_homepod_mini',
     ],
     names: {
-      'media_player.sonos_living_room': 'Living Room', // the Arc, with its two Era 300 surrounds
-      'media_player.unnamed_room_4': 'Master Bedroom',
-      'media_player.unnamed_room_3': 'Garage',
+      'media_player.sonos_living_room_2': 'Living Room', // the Arc, with its two Era 300 surrounds
+      'media_player.sonos_office': 'Master Bedroom',
+      'media_player.sonos_garage': 'Garage',
+      'media_player.homepod_mb': 'Kitchen HomePod',
       'media_player.sonos_move_2': 'Garden (Move)',
-      'media_player.kitchen_homepod_mini': 'Kitchen HomePod',
     },
   },
 
@@ -119,6 +122,12 @@ window.DASHBOARD_CONFIG = {
     'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
     'media_player.unnamed_room', // Era 300 surrounds: they play with the Arc
     'media_player.unnamed_room_2',
+    // Music Assistant copies of the TVs, Apple TV and Mac (not used for music)
+    'media_player.living_room_tv_3',
+    'media_player.living_room_tv_4',
+    'media_player.vikis_tv',
+    'media_player.living_room',
+    'media_player.vasils_macbook_pro',
   ],
   hiddenAreas: [],
 

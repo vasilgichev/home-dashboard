@@ -1046,3 +1046,13 @@ button {
 .mu-card.started .mu-cover { box-shadow: 0 0 0 3px #FF2D55; }
 .mu-card-title { font-size: 14px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mu-empty { grid-column: 1 / -1; padding: 10px 2px; color: var(--text-2); }
+
+.mu-search { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 0 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); font-size: 20px; color: var(--text-2); }
+.mu-search[hidden], .mu-kinds[hidden] { display: none; }
+.mu-search input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 16px; -webkit-user-select: text; user-select: text; }
+.mu-search input::placeholder { color: var(--text-3); }
+.mu-kinds { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+.mu-kind { padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--text-2); background: rgba(255, 255, 255, 0.08); white-space: nowrap; }
+.mu-kind.on { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
+.mu-card-sub { margin-top: -3px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-card-sub:empty { display: none; }
