@@ -1435,7 +1435,7 @@ const FS_KEY = 'hd.fullscreen';
 const fsRoot = document.documentElement;
 const fsEnter = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
 const isInstalled = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitIsFullScreen);
 const fullscreenAvailable = () => !isInstalled() && !!fsEnter;
 const wantsFullscreen = () => { try { return localStorage.getItem(FS_KEY) === '1'; } catch { return false; } };
 function setWantsFullscreen(on) {
@@ -1463,18 +1463,24 @@ function setupFullscreen() {
   document.addEventListener('webkitfullscreenchange', sync);
   $('#chrome').prepend(b);
 
-  // Bring it back on the next tap. A tap is what Safari needs to allow it; typing is
-  // skipped because the keyboard would only make Safari leave again.
+  // Bring it back on a tap (a tap is what Safari needs to allow it), carefully: only on
+  // a real click (never at the end of a scroll), at most once every 15 seconds, and
+  // never again on this page if Safari refuses or keeps dropping it, so it can never
+  // get in the way of using the dashboard. Typing is skipped.
   const typing = (el) => !!el && !el.readOnly && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(range|checkbox|radio|button)$/.test(el.type));
-  let lastTry = 0;
+  let tries = [];
+  let givenUp = false;
   const restore = (ev) => {
-    if (!wantsFullscreen() || isFullscreen() || Date.now() - lastTry < 800) return;
+    if (givenUp || !wantsFullscreen() || isFullscreen()) return;
     if (typing(ev.target) || typing(document.activeElement)) return;
-    lastTry = Date.now();
-    enterFullscreen().catch(() => { /* Safari said no this time; the next tap tries again */ });
+    const now = Date.now();
+    tries = tries.filter((t) => now - t < 120_000);
+    if (tries.length && now - tries[tries.length - 1] < 15_000) return;
+    if (tries.length >= 3) { givenUp = true; return; }
+    tries.push(now);
+    enterFullscreen().catch(() => { givenUp = true; });
   };
   document.addEventListener('click', restore, true);
-  document.addEventListener('touchend', restore, true);
 }
 
 async function start() {
