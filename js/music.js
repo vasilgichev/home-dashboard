@@ -514,6 +514,7 @@ function buildPanel(body) {
       libTitle.textContent = 'Choose music';
     }
     searchBar.hidden = tab !== 'search';
+    if (tab !== 'search') closeKeyboard();
     kinds.hidden = tab !== 'library';
   };
   const paintKinds = () => {
@@ -548,12 +549,61 @@ function buildPanel(body) {
     if (!want.includes(tab)) showTab(want.includes('library') ? 'library' : want[0]);
   };
   let searchTimer = null;
-  searchInput.addEventListener('input', () => {
-    query = searchInput.value;
+  const runSearch = () => { if (tab === 'search') { stack = [stack[0]]; openLevel(stack[0]); } };
+  const setQuery = (q) => {
+    query = q;
+    searchInput.value = q;
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { if (tab === 'search') { stack = [stack[0]]; openLevel(stack[0]); } }, 450);
-  });
-  searchInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { clearTimeout(searchTimer); searchInput.blur(); openLevel(stack[0]); } });
+    searchTimer = setTimeout(runSearch, 450);
+  };
+  searchInput.addEventListener('input', () => setQuery(searchInput.value));
+  searchInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { clearTimeout(searchTimer); searchInput.blur(); runSearch(); } });
+
+  // Safari leaves full screen whenever the iPad's own keyboard appears, so in Safari the
+  // search box uses this keyboard instead. (From the Home Screen, the iPad's is fine.)
+  const ownKeys = !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+  const LAYOUTS = {
+    latin: { label: 'АБВ', rows: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'] },
+    cyrillic: { label: 'ABC', rows: ['1234567890', 'явертъуиоп', 'асдфгхйклшщ', 'зьцжбнмчю'] },
+  };
+  let layoutName = 'latin';
+  const kbd = h('div', 'mu-kbd');
+  kbd.hidden = true;
+  const key = (label, fn, cls = '') => {
+    const k = h('button', `mu-key ${cls}`);
+    k.textContent = label;
+    k.addEventListener('click', (ev) => { ev.stopPropagation(); fn(); });
+    return k;
+  };
+  const paintKeyboard = () => {
+    const L = LAYOUTS[layoutName];
+    const rows = L.rows.map((r) => {
+      const row = h('div', 'mu-key-row');
+      [...r].forEach((ch) => row.appendChild(key(ch, () => setQuery(query + ch))));
+      return row;
+    });
+    const back = key('⌫', () => setQuery([...query].slice(0, -1).join('')), 'wide');
+    let clearTimer = null; // hold ⌫ to clear everything
+    back.addEventListener('pointerdown', () => { clearTimer = setTimeout(() => setQuery(''), 600); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => back.addEventListener(t, () => clearTimeout(clearTimer)));
+    rows[rows.length - 1].appendChild(back);
+    const bottom = h('div', 'mu-key-row');
+    bottom.append(
+      key(L.label, () => { layoutName = layoutName === 'latin' ? 'cyrillic' : 'latin'; paintKeyboard(); }, 'wide'),
+      key('space', () => setQuery(`${query} `), 'space'),
+      key('Done', () => { closeKeyboard(); clearTimeout(searchTimer); runSearch(); }, 'wide done'),
+    );
+    kbd.replaceChildren(...rows, bottom);
+  };
+  const openKeyboard = () => { if (kbd.hidden && tab === 'search') { paintKeyboard(); kbd.hidden = false; searchBar.classList.add('typing'); } };
+  const closeKeyboard = () => { kbd.hidden = true; searchBar.classList.remove('typing'); };
+  if (ownKeys) {
+    searchInput.readOnly = true;
+    searchInput.setAttribute('inputmode', 'none');
+    searchBar.addEventListener('click', openKeyboard);
+    shelf.parentElement.appendChild(kbd);
+  }
+
   paintKinds();
 
   const playBrowsed = (item, how) => {

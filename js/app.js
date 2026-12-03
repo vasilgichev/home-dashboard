@@ -1465,7 +1465,7 @@ function setupFullscreen() {
 
   // Bring it back on the next tap. A tap is what Safari needs to allow it; typing is
   // skipped because the keyboard would only make Safari leave again.
-  const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(range|checkbox|radio|button)$/.test(el.type));
+  const typing = (el) => !!el && !el.readOnly && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(range|checkbox|radio|button)$/.test(el.type));
   let lastTry = 0;
   const restore = (ev) => {
     if (!wantsFullscreen() || isFullscreen() || Date.now() - lastTry < 800) return;

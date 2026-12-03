@@ -1102,3 +1102,31 @@ button {
 @keyframes mu-spin { to { transform: rotate(360deg); } }
 @keyframes mu-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .mu-card.starting .mu-cover::after, .mu-art.starting { animation: none; } }
+
+/* The dashboard's own keyboard for Music search (Safari leaves full screen for the iPad's). */
+.sheet.music .mu-section:nth-of-type(2) { position: relative; }
+.mu-search.typing { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85); color: #fff; }
+.mu-search input[readonly] { cursor: text; }
+.mu-kbd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(30, 30, 34, 0.92);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3);
+}
+.mu-kbd[hidden] { display: none; }
+.mu-key-row { display: flex; justify-content: center; gap: 6px; }
+.mu-key { flex: 1 1 0; max-width: 54px; height: 46px; border-radius: 10px; font-size: 20px; font-weight: 500; background: rgba(255, 255, 255, 0.16); }
+.mu-key:active { background: rgba(255, 255, 255, 0.4); transform: scale(0.95); }
+.mu-key.wide { flex: 1.6 1 0; max-width: 90px; font-size: 16px; font-weight: 600; }
+.mu-key.space { flex: 5 1 0; max-width: 320px; font-size: 16px; }
+.mu-key.done { background: #fff; color: #1c1c1e; text-shadow: none; }
