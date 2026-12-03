@@ -114,12 +114,24 @@ async function oauth(hassUrl) {
     history.replaceState(null, '', redirectUri());
     if (state.nonce && state.nonce === expected) {
       hassUrl = state.hassUrl || hassUrl;
-      tokens = await tokenRequest(hassUrl, { grant_type: 'authorization_code', code: params.get('code') });
-      writeTokens(tokens);
+      try {
+        tokens = await tokenRequest(hassUrl, { grant_type: 'authorization_code', code: params.get('code') });
+        writeTokens(tokens);
+      } catch (err) {
+        // A stale or already-used sign-in code: start the sign-in again (once, so a
+        // problem on Home Assistant's side can't send the page round in circles).
+        clearAuth();
+        if (!sessionStorage.getItem('hd.signin.retry')) {
+          sessionStorage.setItem('hd.signin.retry', '1');
+          return redirectToLogin(hassUrl);
+        }
+        throw err;
+      }
     }
   }
 
   if (!tokens) return redirectToLogin(hassUrl);
+  try { sessionStorage.removeItem('hd.signin.retry'); } catch { /* ignore */ }
 
   return {
     hassUrl,

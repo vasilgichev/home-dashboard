@@ -1571,9 +1571,25 @@ async function start() {
     reportStartup();
   } catch (err) {
     console.error(err);
-    const hint = err.code === 'auth_invalid' ? 'Home Assistant rejected the login.'
-      : `Couldn't reach Home Assistant${store.hassUrl ? ` at ${store.hassUrl}` : ''}.`;
-    showStatus(hint, { error: true, action: { label: 'Settings', run: openSettings } });
+    // A login Home Assistant no longer accepts (expired, revoked or a stale sign-in code)
+    // needs a fresh sign-in, not "can't reach": offer that straight away.
+    const loginProblem = err.code === 'auth_invalid' || [400, 401, 403].includes(err.status);
+    if (loginProblem) {
+      showStatus('Home Assistant needs you to sign in again.', {
+        error: true,
+        action: {
+          label: 'Sign In',
+          run: () => {
+            clearAuth();
+            const s = loadSettings();
+            if (s.token) saveSettings({ ...s, token: '' });
+            location.replace(location.pathname);
+          },
+        },
+      });
+    } else {
+      showStatus(`Couldn't reach Home Assistant${store.hassUrl ? ` at ${store.hassUrl}` : ''}.`, { error: true, action: { label: 'Settings', run: openSettings } });
+    }
     store.pages = [{ id: 'clock', type: 'clock', label: 'Clock' }];
     $('#pager').innerHTML = '';
     $('#pager').appendChild(renderPage(store.pages[0]));
