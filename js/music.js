@@ -93,26 +93,29 @@ function showAirPlay() {
 /* ---------------- speakers ---------------- */
 
 
-/* Outline drawings of each speaker model, for the speaker list (config.music.models). */
-const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-const dots = (cx0, cy0, cols, rows, gap) => Array.from({ length: cols * rows }, (_, i) => `<circle cx="${cx0 + (i % cols) * gap}" cy="${cy0 + Math.floor(i / cols) * gap}" r="0.55" fill="currentColor" stroke="none"/>`).join('');
+/* Each speaker model as a solid glyph (like Apple's icons): one filled shape with a cut-out
+   detail that gives it away. Drawn on a 24-unit grid; colour comes from the text. */
+const glyph = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
+const rr = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 const MODEL_ICONS = {
-  // Arc / Arc Ultra: a long, low soundbar with a perforated front.
-  arc: svg(`<rect x="1.5" y="9" width="21" height="6.5" rx="3.2"/>${dots(5, 11.2, 8, 2, 2)}`),
-  // Beam / Ray: a shorter soundbar.
-  beam: svg(`<rect x="3.5" y="9" width="17" height="6.5" rx="2.2"/>${dots(7, 11.2, 6, 2, 2)}`),
-  // One / Era 100: an upright speaker with rounded corners and top controls.
-  one: svg(`<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M9.5 5.2h5"/>${dots(9.5, 9, 3, 5, 2.5)}`),
-  // Era 300: a wide, waisted body.
-  era300: svg(`<path d="M5 6c2-2.5 12-2.5 14 0l1 6-1 6c-2 2.5-12 2.5-14 0l-1-6z"/>${dots(9, 10, 4, 3, 2)}`),
-  // Move / Move 2: a tall oval speaker with a handle slot near the top.
-  move: svg(`<rect x="6" y="1.8" width="12" height="20.4" rx="5.5"/><path d="M10 4.8h4"/>${dots(9.5, 9.5, 3, 5, 2.5)}`),
-  // Roam: small and triangular.
-  roam: svg(`<path d="M8 3h8l2 3v12l-2 3H8l-2-3V6z"/>${dots(10, 9, 3, 4, 2)}`),
-  // HomePod mini: a sphere with a touch surface on top.
-  'homepod-mini': svg(`<ellipse cx="12" cy="7.5" rx="5.5" ry="1.6"/><path d="M6.5 7.5c-1.5 2.5-1.5 7 0 9.5 2.5 4 8.5 4 11 0 1.5-2.5 1.5-7 0-9.5"/>${dots(9, 12, 4, 3, 2)}`),
-  // HomePod: a taller cylinder.
-  homepod: svg(`<ellipse cx="12" cy="4.5" rx="5.5" ry="1.6"/><path d="M6.5 4.5v14c0 2.6 11 2.6 11 0v-14"/>${dots(9, 9, 4, 4, 2)}`),
+  // Arc / Arc Ultra: a long soundbar, its rounded top edge picked out by a thin line.
+  arc: glyph(`${rr(0.8, 9, 22.4, 6.6, 3.3)}${rr(3.2, 10.6, 17.6, 0.9, 0.45)}`),
+  // Beam / Ray: a shorter, squarer soundbar with a centre logo.
+  beam: glyph(`${rr(3, 9, 18, 6.6, 2)}${rr(10.6, 11.7, 2.8, 1.2, 0.6)}`),
+  // One / Era 100: an upright speaker, touch controls along the top.
+  one: glyph(`${rr(6.6, 2.4, 10.8, 19.2, 3.4)}${rr(9.6, 4.6, 4.8, 1.1, 0.55)}`),
+  // Era 300: a wide body that narrows at the waist, with a top control strip.
+  era300: glyph('M5.2 5.2C8 3.6 16 3.6 18.8 5.2c.9.5 1.3 1.4 1.1 2.4l-.7 4.4.7 4.4c.2 1-.2 1.9-1.1 2.4-2.8 1.6-10.8 1.6-13.6 0-.9-.5-1.3-1.4-1.1-2.4L4.8 12l-.7-4.4c-.2-1 .2-1.9 1.1-2.4zM9.6 6.1h4.8a.55.55 0 0 1 0 1.1H9.6a.55.55 0 0 1 0-1.1z'),
+  // Move / Move 2: a tall, rounded speaker with the carry-handle slot at the top.
+  move: glyph(`${rr(6, 1.6, 12, 20.8, 6)}${rr(9.4, 3.9, 5.2, 1.5, 0.75)}`),
+  // Roam: a small rounded triangle-prism, seen from the front.
+  roam: glyph(`${rr(7.6, 3, 8.8, 18, 3)}M10.4 5.4h3.2a.5.5 0 0 1 0 1h-3.2a.5.5 0 0 1 0-1z`),
+  // Sub: a cube with the hole through the middle.
+  sub: glyph(`${rr(3, 4, 18, 16, 3.5)}${rr(9.6, 9.2, 4.8, 5.6, 2.4)}`),
+  // HomePod mini: a sphere with a flat touch surface on top.
+  'homepod-mini': glyph('M7.2 7.4C9.6 6 14.4 6 16.8 7.4c3.3 1.9 3.9 7.6 1.1 10.8-3.2 3.6-9.8 3.6-12.9 0-2.8-3.2-2.2-8.9 1.1-10.8zM9 8.6c1.6.9 4.4.9 6 0-1.6-.8-4.4-.8-6 0z'),
+  // HomePod: a taller rounded cylinder with the touch surface on top.
+  homepod: glyph('M6.5 4.4c1.8-1.4 9.2-1.4 11 0 .3.2.5.6.5 1v13.2c0 3-12 3-12 0V5.4c0-.4.2-.8.5-1zM8.6 5.3c1.7.8 5.1.8 6.8 0-1.7-.8-5.1-.8-6.8 0z'),
 };
 const modelOf = (id) => ctx.config.music?.models?.[id];
 

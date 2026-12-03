@@ -1149,5 +1149,5 @@ button {
 @keyframes mu-marq { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--shift, 0)); } }
 @media (prefers-reduced-motion: reduce) { .mu-eq span, .mu-spk-text small.scroll .mu-marq { animation: none; } }
 
-.mu-spk-icon.model { display: block; width: 28px; height: 28px; }
+.mu-spk-icon.model { display: block; width: 28px; height: 28px; opacity: 0.95; }
 .mu-spk-icon.model svg { width: 100%; height: 100%; display: block; }
