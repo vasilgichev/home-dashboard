@@ -1240,6 +1240,7 @@ function openSettings() {
           </select>
         </label>
         <label class="check"><input name="hideUnavailable" type="checkbox"> Hide accessories that aren't responding</label>
+        <label class="check fs-setting"><input name="keepFullscreen" type="checkbox"> Keep full screen in Safari (a tap brings it back after Safari leaves it)</label>
         <label class="check"><input name="demo" type="checkbox"> Demo mode (pretend devices, no Home Assistant needed)</label>
         <div class="diagnostics"></div>
         <div class="settings-actions">
@@ -1253,6 +1254,8 @@ function openSettings() {
     form.token.value = settings.token || '';
     form.demo.checked = !!settings.demo;
     form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;
+    if (fullscreenAvailable()) form.keepFullscreen.checked = wantsFullscreen();
+    else body.querySelector('.fs-setting').remove();
     const idle = String(config.idleSeconds || 0);
     if (![...form.idleSeconds.options].some((o) => o.value === idle)) {
       const n = Number(idle);
@@ -1276,6 +1279,7 @@ function openSettings() {
     });
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
+      if (form.keepFullscreen) setWantsFullscreen(form.keepFullscreen.checked);
       saveSettings({
         hassUrl: form.hassUrl.value.trim(),
         token: form.token.value.trim(),
@@ -1421,26 +1425,56 @@ async function loadEverything() {
   render();
 }
 
-/**
- * A full-screen button for when this is open in a browser. Opened from the Home Screen
- * it is full screen already, so there is no button.
+/*
+ * Full screen in Safari. Opened from the Home Screen it is full screen already, so none of
+ * this applies. Safari leaves full screen whenever the keyboard appears (and at some other
+ * moments of its own), so once it's switched on it "sticks": the next tap brings it back,
+ * except while you're typing. Settings has a switch to stop that.
  */
+const FS_KEY = 'hd.fullscreen';
+const fsRoot = document.documentElement;
+const fsEnter = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
+const isInstalled = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fullscreenAvailable = () => !isInstalled() && !!fsEnter;
+const wantsFullscreen = () => { try { return localStorage.getItem(FS_KEY) === '1'; } catch { return false; } };
+function setWantsFullscreen(on) {
+  try { localStorage.setItem(FS_KEY, on ? '1' : '0'); } catch { /* private mode */ }
+  if (!on && isFullscreen()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+}
+
+async function enterFullscreen() {
+  if (!fullscreenAvailable() || isFullscreen()) return;
+  await fsEnter.call(fsRoot);
+}
+
 function setupFullscreen() {
   const manifest = $('link[rel="manifest"]');
   if (manifest) manifest.href = `manifest.json${v}`; // not a month-old cached one
-  const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  const root = document.documentElement;
-  const enter = root.requestFullscreen || root.webkitRequestFullscreen;
-  if (installed || !enter) return;
+  if (!fullscreenAvailable()) return;
   const b = h('button', 'chrome-btn', '<i class="mdi mdi-fullscreen"></i>');
   b.setAttribute('aria-label', 'Full screen');
   b.addEventListener('click', async () => {
-    try { await enter.call(root); } catch (err) { toast(`Full screen isn't available: ${err.message}`); }
+    setWantsFullscreen(true);
+    try { await enterFullscreen(); } catch (err) { toast(`Full screen isn't available: ${err.message}`); }
   });
-  const sync = () => { b.hidden = !!(document.fullscreenElement || document.webkitFullscreenElement); layout(); };
+  const sync = () => { b.hidden = isFullscreen(); layout(); };
   document.addEventListener('fullscreenchange', sync);
   document.addEventListener('webkitfullscreenchange', sync);
   $('#chrome').prepend(b);
+
+  // Bring it back on the next tap. A tap is what Safari needs to allow it; typing is
+  // skipped because the keyboard would only make Safari leave again.
+  const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(range|checkbox|radio|button)$/.test(el.type));
+  let lastTry = 0;
+  const restore = (ev) => {
+    if (!wantsFullscreen() || isFullscreen() || Date.now() - lastTry < 800) return;
+    if (typing(ev.target) || typing(document.activeElement)) return;
+    lastTry = Date.now();
+    enterFullscreen().catch(() => { /* Safari said no this time; the next tap tries again */ });
+  };
+  document.addEventListener('click', restore, true);
+  document.addEventListener('touchend', restore, true);
 }
 
 async function start() {
