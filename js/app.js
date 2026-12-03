@@ -1240,7 +1240,6 @@ function openSettings() {
           </select>
         </label>
         <label class="check"><input name="hideUnavailable" type="checkbox"> Hide accessories that aren't responding</label>
-        <label class="check fs-setting"><input name="keepFullscreen" type="checkbox"> Keep full screen in Safari (a tap brings it back after Safari leaves it)</label>
         <label class="check"><input name="demo" type="checkbox"> Demo mode (pretend devices, no Home Assistant needed)</label>
         <div class="diagnostics"></div>
         <div class="settings-actions">
@@ -1254,8 +1253,6 @@ function openSettings() {
     form.token.value = settings.token || '';
     form.demo.checked = !!settings.demo;
     form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;
-    if (fullscreenAvailable()) form.keepFullscreen.checked = wantsFullscreen();
-    else body.querySelector('.fs-setting').remove();
     const idle = String(config.idleSeconds || 0);
     if (![...form.idleSeconds.options].some((o) => o.value === idle)) {
       const n = Number(idle);
@@ -1279,7 +1276,6 @@ function openSettings() {
     });
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      if (form.keepFullscreen) setWantsFullscreen(form.keepFullscreen.checked);
       saveSettings({
         hassUrl: form.hassUrl.value.trim(),
         token: form.token.value.trim(),
@@ -1426,10 +1422,8 @@ async function loadEverything() {
 }
 
 /*
- * Full screen in Safari. Opened from the Home Screen it is full screen already, so none of
- * this applies. Safari leaves full screen whenever the keyboard appears (and at some other
- * moments of its own), so once it's switched on it "sticks": the next tap brings it back,
- * except while you're typing. Settings has a switch to stop that.
+ * Full screen in Safari, from the button only. Opened from the Home Screen it is full
+ * screen already, so none of this applies.
  */
 const FS_KEY = 'hd.fullscreen';
 const fsRoot = document.documentElement;
@@ -1449,13 +1443,13 @@ async function enterFullscreen() {
 }
 
 function setupFullscreen() {
+  try { localStorage.removeItem(FS_KEY); } catch { /* private mode */ }
   const manifest = $('link[rel="manifest"]');
   if (manifest) manifest.href = `manifest.json${v}`; // not a month-old cached one
   if (!fullscreenAvailable()) return;
   const b = h('button', 'chrome-btn', '<i class="mdi mdi-fullscreen"></i>');
   b.setAttribute('aria-label', 'Full screen');
   b.addEventListener('click', async () => {
-    setWantsFullscreen(true);
     try { await enterFullscreen(); } catch (err) { toast(`Full screen isn't available: ${err.message}`); }
   });
   const sync = () => { b.hidden = isFullscreen(); layout(); };
@@ -1463,24 +1457,8 @@ function setupFullscreen() {
   document.addEventListener('webkitfullscreenchange', sync);
   $('#chrome').prepend(b);
 
-  // Bring it back on a tap (a tap is what Safari needs to allow it), carefully: only on
-  // a real click (never at the end of a scroll), at most once every 15 seconds, and
-  // never again on this page if Safari refuses or keeps dropping it, so it can never
-  // get in the way of using the dashboard. Typing is skipped.
-  const typing = (el) => !!el && !el.readOnly && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(range|checkbox|radio|button)$/.test(el.type));
-  let tries = [];
-  let givenUp = false;
-  const restore = (ev) => {
-    if (givenUp || !wantsFullscreen() || isFullscreen()) return;
-    if (typing(ev.target) || typing(document.activeElement)) return;
-    const now = Date.now();
-    tries = tries.filter((t) => now - t < 120_000);
-    if (tries.length && now - tries[tries.length - 1] < 15_000) return;
-    if (tries.length >= 3) { givenUp = true; return; }
-    tries.push(now);
-    enterFullscreen().catch(() => { givenUp = true; });
-  };
-  document.addEventListener('click', restore, true);
+  // Nothing requests full screen automatically: on the iPad a full-screen change that
+  // fails halfway can leave the Safari tab ignoring every touch until it is closed.
 }
 
 /* ---------------- diagnostics ----------------
