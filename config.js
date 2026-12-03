@@ -61,11 +61,11 @@ window.DASHBOARD_CONFIG = {
       'media_player.sonos_move_2',
     ],
     names: {
-      'media_player.sonos_living_room_2': 'Living Room', // the Arc, with its two Era 300 surrounds
-      'media_player.sonos_office': 'Master Bedroom',
-      'media_player.sonos_garage': 'Garage',
-      'media_player.homepod_mb': 'Kitchen HomePod',
-      'media_player.sonos_move_2': 'Garden (Move)',
+      'media_player.sonos_living_room_2': 'Sonos Living Room', // the Arc, with its two Era 300 surrounds
+      'media_player.sonos_office': 'Sonos Office',
+      'media_player.sonos_garage': 'Sonos Garage',
+      'media_player.sonos_move_2': 'Sonos Garden', // the Move
+      'media_player.homepod_mb': 'HomePod Master Bedroom',
     },
   },
 
