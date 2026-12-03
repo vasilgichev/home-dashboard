@@ -1483,6 +1483,57 @@ function setupFullscreen() {
   document.addEventListener('click', restore, true);
 }
 
+/* ---------------- diagnostics ----------------
+   For problems that only happen on the wall iPad: errors, a few taps (what they hit) and
+   a stalled page are written to Home Assistant's log (Settings › System › Logs,
+   "home_dashboard"), where they can be read without the iPad. At most 60 lines a load. */
+
+const diag = { queue: [], sent: 0, counts: {} };
+const describe = (el) => {
+  if (!el || !el.tagName) return String(el);
+  const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 3).join('.') : '';
+  return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${cls ? `.${cls}` : ''}`;
+};
+function report(message) {
+  const line = `[dashboard ${v || 'v?'}] ${message}`.slice(0, 900);
+  if (!store.conn || store.conn instanceof DemoConnection || !store.conn.connected) { diag.queue.push(line); return; }
+  if (diag.sent >= 60) return;
+  diag.sent += 1;
+  store.conn.callService('system_log', 'write', { message: line, level: 'warning', logger: 'home_dashboard' }).catch(() => {});
+}
+function flushReports() { const q = diag.queue.splice(0); q.forEach((l) => report(l.replace(/^\[dashboard [^\]]*\] /, ''))); }
+
+window.addEventListener('error', (ev) => report(`error: ${ev.message} at ${(ev.filename || '').split('/').pop()}:${ev.lineno}:${ev.colno}`));
+window.addEventListener('unhandledrejection', (ev) => report(`unhandled: ${ev.reason?.message || ev.reason}`));
+['touchstart', 'pointerdown', 'click', 'scroll'].forEach((type) => {
+  document.addEventListener(type, (ev) => {
+    diag.counts[type] = (diag.counts[type] || 0) + 1;
+    if (diag.counts[type] > 4) return;
+    const t = ev.touches?.[0] || ev;
+    const x = Math.round(t.clientX ?? -1);
+    const y = Math.round(t.clientY ?? -1);
+    const top = x >= 0 ? describe(document.elementFromPoint(x, y)) : '-';
+    report(`${type} #${diag.counts[type]} at ${x},${y} target=${describe(ev.target)} top=${top} cancelable=${ev.cancelable}`);
+  }, { capture: true, passive: true });
+});
+// A page that "doesn't move" may have a busy main thread: report long stalls.
+let lastBeat = Date.now();
+setInterval(() => {
+  const late = Date.now() - lastBeat - 1000;
+  if (late > 1500 && !document.hidden) report(`page stalled for ${late} ms`);
+  lastBeat = Date.now();
+}, 1000);
+
+function reportStartup() {
+  const sheet = document.querySelector('.sheet-backdrop');
+  report(`loaded: ${navigator.userAgent} | ${innerWidth}x${innerHeight} | installed=${!!(navigator.standalone || matchMedia('(display-mode: standalone)').matches)}`
+    + ` fullscreen=${isFullscreen()} keepFullscreen=${wantsFullscreen()} | page=${store.pages[store.pageIndex]?.id} | sheet=${sheet ? describe(sheet) : 'none'}`
+    + ` | centre=${describe(document.elementFromPoint(innerWidth / 2, innerHeight / 2))}`);
+  flushReports();
+  // And once more after the first minute: did touches arrive at all?
+  setTimeout(() => report(`after 60 s: events ${JSON.stringify(diag.counts)} page=${store.pages[store.pageIndex]?.id} fullscreen=${isFullscreen()}`), 60_000);
+}
+
 async function start() {
   const settings = loadSettings();
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
@@ -1539,6 +1590,7 @@ async function start() {
     }
     await loadEverything();
     showStatus('');
+    reportStartup();
   } catch (err) {
     console.error(err);
     const hint = err.code === 'auth_invalid' ? 'Home Assistant rejected the login.'
