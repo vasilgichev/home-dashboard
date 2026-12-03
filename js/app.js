@@ -1095,7 +1095,9 @@ function layout() {
   const H = window.innerHeight;
   const pad = W < 600 ? 16 : 28;
   const gap = W < 600 ? 12 : 18;
-  const cols = W >= 1060 ? 6 : W >= 700 ? 4 : W >= 460 ? 3 : 2;
+  // As many columns as fit at about 140 px a tile (13" iPad: 8 across in landscape, 6 in portrait).
+  const TILE = 140;
+  const cols = Math.max(2, Math.min(8, Math.floor((W - pad * 2 + gap) / (TILE + gap))));
   const cell = Math.floor((W - pad * 2 - gap * (cols - 1)) / cols);
   const root = document.documentElement.style;
   root.setProperty('--cols', cols);
