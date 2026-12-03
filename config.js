@@ -27,7 +27,7 @@ window.DASHBOARD_CONFIG = {
 
   // Face to return to after no one has touched the screen for idleSeconds (0 = never).
   startFace: 'clock',
-  idleSeconds: 120,
+  idleSeconds: 0, // never: stay on the page you left it on
 
   // null = follow the iPad's 12/24-hour setting.
   clock24h: null,
