@@ -92,6 +92,30 @@ function showAirPlay() {
 
 /* ---------------- speakers ---------------- */
 
+
+/* Outline drawings of each speaker model, for the speaker list (config.music.models). */
+const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const dots = (cx0, cy0, cols, rows, gap) => Array.from({ length: cols * rows }, (_, i) => `<circle cx="${cx0 + (i % cols) * gap}" cy="${cy0 + Math.floor(i / cols) * gap}" r="0.55" fill="currentColor" stroke="none"/>`).join('');
+const MODEL_ICONS = {
+  // Arc / Arc Ultra: a long, low soundbar with a perforated front.
+  arc: svg(`<rect x="1.5" y="9" width="21" height="6.5" rx="3.2"/>${dots(5, 11.2, 8, 2, 2)}`),
+  // Beam / Ray: a shorter soundbar.
+  beam: svg(`<rect x="3.5" y="9" width="17" height="6.5" rx="2.2"/>${dots(7, 11.2, 6, 2, 2)}`),
+  // One / Era 100: an upright speaker with rounded corners and top controls.
+  one: svg(`<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M9.5 5.2h5"/>${dots(9.5, 9, 3, 5, 2.5)}`),
+  // Era 300: a wide, waisted body.
+  era300: svg(`<path d="M5 6c2-2.5 12-2.5 14 0l1 6-1 6c-2 2.5-12 2.5-14 0l-1-6z"/>${dots(9, 10, 4, 3, 2)}`),
+  // Move / Move 2: a tall oval speaker with a handle slot near the top.
+  move: svg(`<rect x="6" y="1.8" width="12" height="20.4" rx="5.5"/><path d="M10 4.8h4"/>${dots(9.5, 9.5, 3, 5, 2.5)}`),
+  // Roam: small and triangular.
+  roam: svg(`<path d="M8 3h8l2 3v12l-2 3H8l-2-3V6z"/>${dots(10, 9, 3, 4, 2)}`),
+  // HomePod mini: a sphere with a touch surface on top.
+  'homepod-mini': svg(`<ellipse cx="12" cy="7.5" rx="5.5" ry="1.6"/><path d="M6.5 7.5c-1.5 2.5-1.5 7 0 9.5 2.5 4 8.5 4 11 0 1.5-2.5 1.5-7 0-9.5"/>${dots(9, 12, 4, 3, 2)}`),
+  // HomePod: a taller cylinder.
+  homepod: svg(`<ellipse cx="12" cy="4.5" rx="5.5" ry="1.6"/><path d="M6.5 4.5v14c0 2.6 11 2.6 11 0v-14"/>${dots(9, 9, 4, 4, 2)}`),
+};
+const modelOf = (id) => ctx.config.music?.models?.[id];
+
 const cfg = () => ctx.config.music || {};
 export const musicEnabled = () => (cfg().speakers || []).some((id) => ctx.state(id));
 const speakers = () => (cfg().speakers || []).map((id) => ctx.state(id)).filter(Boolean);
@@ -346,7 +370,7 @@ function buildPanel(body) {
   let touching = null; // the speaker whose volume slider is under a finger right now
   const makeRow = (id) => {
     const row = h('div', 'mu-spk');
-    const top = h('button', 'mu-spk-top', '<span class="mu-spk-ico"><i class="mdi mu-spk-icon"></i><span class="mu-eq"><span></span><span></span><span></span><span></span></span></span><span class="mu-spk-text"><b></b><small><span class="mu-marq"></span></small></span><i class="mdi mu-check"></i>');
+    const top = h('button', 'mu-spk-top', '<span class="mu-spk-ico"><span class="mdi mu-spk-icon"></span><span class="mu-eq"><span></span><span></span><span></span><span></span></span></span><span class="mu-spk-text"><b></b><small><span class="mu-marq"></span></small></span><i class="mdi mu-check"></i>');
     top.addEventListener('click', () => toggle(id));
     const extra = h('div', 'mu-spk-extra');
     row.append(top, extra);
@@ -380,7 +404,13 @@ function buildPanel(body) {
       const off = id !== IPAD && down(e);
       r.row.className = `mu-spk${on ? ' on' : ''}${off ? ' off' : ''}`;
       r.top.disabled = off;
-      r.top.querySelector('.mu-spk-icon').className = `mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon`;
+      const icon = r.top.querySelector('.mu-spk-icon');
+      const drawing = MODEL_ICONS[modelOf(id)];
+      if (drawing) {
+        if (icon.dataset.model !== modelOf(id)) { icon.className = 'mu-spk-icon model'; icon.innerHTML = drawing; icon.dataset.model = modelOf(id); }
+      } else {
+        icon.className = `mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon`;
+      }
       r.top.querySelector('.mu-check').className = `mdi ${on ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'} mu-check`;
       r.top.querySelector('b').textContent = id === IPAD ? THIS_DEVICE : nameOf(e);
       const live = id === IPAD ? ipadPlaying() : e?.state === 'playing';

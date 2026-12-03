@@ -60,6 +60,14 @@ window.DASHBOARD_CONFIG = {
       'media_player.homepod_mb',
       'media_player.sonos_move_2',
     ],
+    // Speaker models, for their icons: arc, beam, one, era300, move, roam, homepod-mini, homepod.
+    models: {
+      'media_player.sonos_living_room_2': 'arc',
+      'media_player.sonos_office': 'one',
+      'media_player.sonos_garage': 'one',
+      'media_player.sonos_move_2': 'move',
+      'media_player.homepod_mb': 'homepod-mini',
+    },
     names: {
       'media_player.sonos_living_room_2': 'Sonos Living Room', // the Arc, with its two Era 300 surrounds
       'media_player.sonos_office': 'Sonos Office',
