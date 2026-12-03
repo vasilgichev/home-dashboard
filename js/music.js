@@ -91,12 +91,42 @@ const down = (e) => !e || e.state === 'unavailable';
 /** The speaker that leads its group (Sonos reports the leader first). */
 const leaderOf = (e) => (canGroup(e) && e.attributes.group_members[0]) || e.entity_id;
 
-/** What the tile shows: the iPad if it's playing, else the first speaker playing, else one paused. */
+/*
+ * What each speaker last played. Paused music from the Sonos or Apple Music app is often
+ * reported as "idle" with the song details gone, so remember them (for 2 hours, also
+ * across reloads) and keep showing the song, ready to resume.
+ */
+const REMEMBER_MS = 2 * 60 * 60 * 1000;
+const lastPlayed = (() => {
+  try { return new Map(Object.entries(JSON.parse(localStorage.getItem('hd.music.last')) || {})); } catch { return new Map(); }
+})();
+
+function remember(e) {
+  if (!e || e.state !== 'playing' || !e.attributes.media_title) return;
+  const a = e.attributes;
+  const old = lastPlayed.get(e.entity_id);
+  if (old && old.title === a.media_title && old.artist === (a.media_artist || '') && Date.now() - old.at < 60_000) return;
+  lastPlayed.set(e.entity_id, { title: a.media_title, artist: a.media_artist || '', at: Date.now() });
+  try { localStorage.setItem('hd.music.last', JSON.stringify(Object.fromEntries(lastPlayed))); } catch { /* private mode */ }
+}
+
+/** The remembered song for a speaker that isn't playing and has nothing else to show. */
+function recalled(id) {
+  const e = ctx.state(id);
+  if (!e || down(e) || e.state === 'off' || e.attributes.media_title) return null; // it says itself
+  const r = lastPlayed.get(id);
+  return r && Date.now() - r.at < REMEMBER_MS ? r : null;
+}
+
+/** What the tile shows: the iPad if it's playing, else a speaker playing, else one paused. */
 function nowPlaying() {
   if (ipadPlaying()) return IPAD;
   const list = speakers().filter((e) => !down(e));
+  list.forEach(remember);
   const pick = list.find((e) => e.state === 'playing') || list.find((e) => e.state === 'paused' && e.attributes.media_title);
-  return pick ? leaderOf(pick) : null;
+  if (pick) return leaderOf(pick);
+  const latest = list.map((e) => ({ id: e.entity_id, r: recalled(e.entity_id) })).filter((x) => x.r).sort((x, y) => y.r.at - x.r.at)[0];
+  return latest ? leaderOf(ctx.state(latest.id)) : null;
 }
 
 function info(id) {
@@ -111,13 +141,16 @@ function info(id) {
   }
   const e = ctx.state(id);
   if (!e) return { title: 'Music', sub: '', art: '', playing: false, icon: 'mdi-music' };
+  remember(e);
   const a = e.attributes;
+  const r = recalled(id);
   const members = canGroup(e) ? a.group_members.filter((m) => m !== id).map((m) => ctx.state(m)).filter(Boolean) : [];
   const where = [nameOf(e), ...members.map(nameOf)].join(' + ');
   return {
-    title: a.media_title || (e.state === 'playing' ? 'Playing' : 'Not Playing'),
-    sub: [a.media_artist || a.media_album_name || a.app_name, where].filter(Boolean).join(' · '),
+    title: a.media_title || r?.title || (e.state === 'playing' ? 'Playing' : 'Not Playing'),
+    sub: [a.media_artist || r?.artist || a.media_album_name || a.app_name, where].filter(Boolean).join(' · '),
     art: a.entity_picture ? ctx.url(a.entity_picture) : '',
+    paused: !!r && e.state !== 'playing',
     playing: e.state === 'playing',
     icon: 'mdi-speaker',
   };
@@ -248,7 +281,7 @@ function buildPanel(body) {
     const members = e && canGroup(e) ? e.attributes.group_members.filter((m) => ids.includes(m)) : [];
     return members.length ? members : [target];
   };
-  const busy = (id) => ['playing', 'paused'].includes(ctx.state(id)?.state);
+  const busy = (id) => ['playing', 'paused'].includes(ctx.state(id)?.state) || !!recalled(id);
 
   const toggle = (id) => {
     const sel = selected();
@@ -279,8 +312,11 @@ function buildPanel(body) {
     const e = ctx.state(id);
     if (down(e)) return 'Not responding';
     const a = e.attributes;
-    if (e.state === 'playing') return a.media_title || 'Playing';
-    if (e.state === 'paused') return a.media_title ? `Paused · ${a.media_title}` : 'Paused';
+    if (e.state === 'playing') return a.media_title || recalled(id)?.title || 'Playing';
+    if (e.state === 'paused' && a.media_title) return `Paused · ${a.media_title}`;
+    const r = recalled(id);
+    if (r) return `Paused · ${r.title}`;
+    if (e.state === 'paused') return 'Paused';
     return 'Not playing';
   };
 
@@ -532,6 +568,7 @@ function repaint() {
 /** Called by the dashboard for every state change. */
 export function musicStateChanged(id) {
   if (!ctx || !(cfg().speakers || []).includes(id)) return;
+  remember(ctx.state(id));
   repaint();
 }
 
