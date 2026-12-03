@@ -100,6 +100,11 @@ const rr = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} 
 const MODEL_ICONS = {
   // Arc / Arc Ultra: a long soundbar, its rounded top edge picked out by a thin line.
   arc: glyph(`${rr(0.8, 9, 22.4, 6.6, 3.3)}${rr(3.2, 10.6, 17.6, 0.9, 0.45)}`),
+  // A home theatre: Arc in front, two Era 300 surrounds behind on either side, Sub between.
+  'arc-surround': glyph(`${rr(0.6, 15.2, 22.8, 5.4, 2.7)}${rr(2.8, 16.5, 18.4, 0.8, 0.4)}`
+    + 'M1.4 4.6c1.4-.8 4.8-.8 6.2 0 .4.2.6.7.5 1.1l-.4 2.4.4 2.4c.1.4-.1.9-.5 1.1-1.4.8-4.8.8-6.2 0-.4-.2-.6-.7-.5-1.1l.4-2.4-.4-2.4c-.1-.4.1-.9.5-1.1z'
+    + 'M16.4 4.6c1.4-.8 4.8-.8 6.2 0 .4.2.6.7.5 1.1l-.4 2.4.4 2.4c.1.4-.1.9-.5 1.1-1.4.8-4.8.8-6.2 0-.4-.2-.6-.7-.5-1.1l.4-2.4-.4-2.4c-.1-.4.1-.9.5-1.1z'
+    + `${rr(9.4, 5, 5.2, 6.8, 1.4)}${rr(11.1, 7.2, 1.8, 2.4, 0.9)}`),
   // Beam / Ray: a shorter, squarer soundbar with a centre logo.
   beam: glyph(`${rr(3, 9, 18, 6.6, 2)}${rr(10.6, 11.7, 2.8, 1.2, 0.6)}`),
   // One / Era 100: an upright speaker, touch controls along the top.

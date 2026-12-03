@@ -123,7 +123,7 @@ export const DEMO_MUSIC = {
   assistant: 'demo-assistant',
   speakers: ['media_player.living_room_speaker', 'media_player.kitchen_speaker', 'media_player.bedroom_speaker'],
   names: { 'media_player.living_room_speaker': 'Living Room' },
-  models: { 'media_player.living_room_speaker': 'arc', 'media_player.kitchen_speaker': 'one', 'media_player.bedroom_speaker': 'homepod-mini' },
+  models: { 'media_player.living_room_speaker': 'arc-surround', 'media_player.kitchen_speaker': 'one', 'media_player.bedroom_speaker': 'homepod-mini' },
 };
 
 // One second of silence, so the demo's "radio" can really play.
