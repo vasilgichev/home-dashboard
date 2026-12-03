@@ -530,7 +530,7 @@ function buildPanel(body) {
     stack = [{ title: TAB_LABEL[name], load: LOADERS[name] }];
     paintTabs();
     openLevel(stack[0]);
-    if (name === 'search' && !query) setTimeout(() => searchInput.focus(), 50);
+    // No automatic focus: the keyboard would take Safari out of full screen. Tap the box to type.
   };
   const wantTabs = () => {
     if (target === IPAD) return ['radio'];
@@ -544,7 +544,8 @@ function buildPanel(body) {
       b.addEventListener('click', () => { if (t !== tab || stack.length > 1) showTab(t); });
       return b;
     }));
-    if (!want.includes(tab)) showTab(want[0]);
+    // Open on the library (not Search), so nothing brings up the keyboard by itself.
+    if (!want.includes(tab)) showTab(want.includes('library') ? 'library' : want[0]);
   };
   let searchTimer = null;
   searchInput.addEventListener('input', () => {
