@@ -15,6 +15,25 @@ const tiles = new Set();
 
 const ipad = { station: null, audio: null, airplay: false };
 
+/* Starting something can take several seconds (Music Assistant fetches a whole playlist
+   from Apple first). Show it at once, and ignore more taps until it plays, so they can't
+   cancel each other. */
+const STARTING_MS = 20_000;
+let starting = null; // { speaker, title, at, before, card }
+
+function startingFor(speaker) {
+  if (!starting) return null;
+  const e = ctx.state(starting.speaker);
+  const done = Date.now() - starting.at > STARTING_MS
+    || (e && e.state === 'playing' && `${e.attributes.media_title}|${e.attributes.media_artist}` !== starting.before);
+  if (done) {
+    starting.card?.classList.remove('starting');
+    starting = null;
+    return null;
+  }
+  return starting.speaker === speaker ? starting : null;
+}
+
 function player() {
   if (ipad.audio) return ipad.audio;
   const a = new Audio();
@@ -388,9 +407,17 @@ function buildPanel(body) {
       thumb(img, c.thumbnail);
       card.addEventListener('click', () => {
         if (c.play) {
+          const speaker = leader();
+          if (speaker !== IPAD) {
+            const busyStarting = startingFor(speaker);
+            if (busyStarting) { ctx.toast(`Still starting ${busyStarting.title}…`); return; }
+            const e = ctx.state(speaker);
+            starting = { speaker, title: c.title, at: Date.now(), before: `${e?.attributes.media_title}|${e?.attributes.media_artist}`, card };
+            card.classList.add('starting');
+            setTimeout(repaint, STARTING_MS + 100);
+            paint();
+          }
           c.play();
-          card.classList.add('started');
-          setTimeout(() => card.classList.remove('started'), 900);
         } else if (c.open) {
           const level = c.open();
           stack.push(level);
@@ -465,13 +492,15 @@ function buildPanel(body) {
   const paint = () => {
     const id = leader();
     const i = info(id);
-    const idle = id === IPAD ? !ipad.station : !busy(id);
+    const pending = id === IPAD ? null : startingFor(id);
+    const idle = !pending && (id === IPAD ? !ipad.station : !busy(id));
     const art = body.querySelector('.mu-art');
     art.style.backgroundImage = i.art && !idle ? `url("${i.art}")` : '';
     art.classList.toggle('has-art', !!i.art && !idle);
     art.classList.toggle('playing', i.playing);
     art.querySelector('i').className = `mdi ${idle ? 'mdi-music' : i.icon}`;
-    body.querySelector('.mu-title').textContent = idle ? 'Nothing playing' : i.title;
+    body.querySelector('.mu-title').textContent = pending ? `Starting ${pending.title}…` : idle ? 'Nothing playing' : i.title;
+    art.classList.toggle('starting', !!pending);
     const where = id === IPAD ? 'This iPad' : selected().map((x) => nameOf(ctx.state(x) || { entity_id: x, attributes: {} })).join(' + ');
     body.querySelector('.mu-sub').textContent = idle ? `Choose music below to play on ${where}` : [id === IPAD ? 'Radio' : ctx.state(id)?.attributes.media_artist, where].filter(Boolean).join(' · ');
     play.querySelector('i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
