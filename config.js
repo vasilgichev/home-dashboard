@@ -23,7 +23,7 @@ window.DASHBOARD_CONFIG = {
   //   'clock', 'home', 'climate', 'lights', 'security', 'cameras',
   //   'media' (Speakers & TVs), 'water', 'other' (switches, blinds, etc.),
   //   'rooms' (adds one face per room, if you also want those)
-  faces: ['clock', 'home', 'climate', 'lights', 'security', 'cameras', 'water', 'other'],
+  faces: ['clock', 'home', 'climate', 'lights', 'security', 'cameras', 'water'], // add 'other' or 'media' to bring those back
 
   // Face to return to after no one has touched the screen for idleSeconds (0 = never).
   startFace: 'clock',
