@@ -1001,8 +1001,33 @@ button {
 @media (prefers-reduced-motion: reduce) { .eq span { animation: none; transform: scaleY(0.6); } }
 
 /* ---------- Music panel: now playing, speakers to tick, music as cards ---------- */
-.sheet.panel.music { width: min(640px, 100%); }
-.sheet.music .sheet-body { display: flex; flex-direction: column; gap: 22px; }
+/* Two columns that fill the screen: now playing + speakers | music. Only the music
+   results scroll, inside their own area; the panel itself never does. */
+.sheet.panel.music {
+  width: min(1120px, 100%);
+  height: min(900px, calc(var(--vh, 100vh) - var(--safe-top) - var(--safe-bottom) - 40px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sheet.music .sheet-body {
+  flex: 1;
+  min-height: 0;
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(300px, 0.85fr) 1.15fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "now music" "speakers music";
+  gap: 18px 28px;
+}
+.sheet.music .mu-now { grid-area: now; }
+.sheet.music .mu-section:nth-of-type(1) { grid-area: speakers; min-height: 0; overflow-y: auto; }
+.sheet.music .mu-section:nth-of-type(2) { grid-area: music; min-height: 0; display: flex; flex-direction: column; }
+.sheet.music .mu-shelf { flex: 1; min-height: 0; max-height: none; align-content: start; }
+@media (max-width: 760px) {
+  .sheet.panel.music { height: calc(var(--vh, 100vh) - var(--safe-top) - var(--safe-bottom) - 40px); }
+  .sheet.music .sheet-body { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "now" "speakers" "music"; }
+}
 .mu-now { display: flex; align-items: center; gap: 18px; }
 .mu-art { position: relative; flex: none; width: 112px; height: 112px; border-radius: 18px; display: grid; place-items: center; font-size: 46px; background: rgba(255, 255, 255, 0.12) center / cover no-repeat; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25); transition: transform 0.4s; }
 .mu-art.has-art i { display: none; }
@@ -1022,7 +1047,7 @@ button {
 .mu-speakers { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: rgba(0, 0, 0, 0.16); }
 .mu-spk + .mu-spk { border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .mu-spk.on { background: rgba(255, 255, 255, 0.1); }
-.mu-spk-top { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; text-align: left; }
+.mu-spk-top { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 16px; text-align: left; }
 .mu-spk-top:disabled { opacity: 0.4; }
 .mu-spk-icon { font-size: 26px; width: 30px; text-align: center; }
 .mu-spk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -1030,7 +1055,7 @@ button {
 .mu-spk-text small { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mu-check { font-size: 26px; color: var(--text-3); }
 .mu-spk.on .mu-check { color: #fff; }
-.mu-vol { display: flex; align-items: center; gap: 10px; padding: 0 16px 12px 60px; font-size: 18px; color: var(--text-2); }
+.mu-vol { display: flex; align-items: center; gap: 10px; padding: 0 16px 8px 60px; font-size: 18px; color: var(--text-2); }
 .mu-vol input { flex: 1; height: 28px; accent-color: #fff; }
 .mu-airplay { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px 60px; padding: 8px 14px; border-radius: 99px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
 .mu-hint { padding: 0 16px 12px 60px; font-size: 13px; color: var(--text-2); }
