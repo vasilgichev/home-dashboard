@@ -1000,44 +1000,49 @@ button {
 @keyframes eq { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .eq span { animation: none; transform: scaleY(0.6); } }
 
-/* ---------- Music panel ---------- */
-.sheet.music .sheet-body { display: flex; flex-direction: column; gap: 14px; }
-.mu-label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); }
-.mu-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.mu-chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 99px; font-size: 15px; font-weight: 600; background: rgba(255, 255, 255, 0.14); }
-.mu-chips.small .mu-chip { padding: 7px 12px; font-size: 14px; }
-.mu-chip.on { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
-.mu-chip.live:not(.on) i { color: #FF2D55; }
-.mu-chip:disabled { opacity: 0.35; }
-.mu-now { display: flex; align-items: center; gap: 16px; padding: 12px; border-radius: 22px; background: rgba(0, 0, 0, 0.18); }
-.mu-art { flex: none; width: 76px; height: 76px; border-radius: 14px; display: grid; place-items: center; font-size: 34px; background: rgba(255, 255, 255, 0.12) center / cover no-repeat; }
+/* ---------- Music panel: now playing, speakers to tick, music as cards ---------- */
+.sheet.panel.music { width: min(640px, 100%); }
+.sheet.music .sheet-body { display: flex; flex-direction: column; gap: 22px; }
+.mu-now { display: flex; align-items: center; gap: 18px; }
+.mu-art { position: relative; flex: none; width: 112px; height: 112px; border-radius: 18px; display: grid; place-items: center; font-size: 46px; background: rgba(255, 255, 255, 0.12) center / cover no-repeat; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25); transition: transform 0.4s; }
 .mu-art.has-art i { display: none; }
+.mu-art:not(.playing) { transform: scale(0.94); }
 .mu-meta { flex: 1; min-width: 0; }
-.mu-title { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mu-sub { font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mu-transport { display: flex; align-items: center; gap: 6px; }
-.mu-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 26px; }
-.mu-btn.big { width: 54px; height: 54px; font-size: 30px; background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
-.mu-btn.airplay { background: rgba(255, 255, 255, 0.16); font-size: 24px; }
-.mu-btn.airplay.active { color: #0A84FF; background: rgba(255, 255, 255, 0.9); }
+.mu-title { font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-sub { margin-top: 2px; font-size: 15px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mu-transport { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.mu-btn { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-size: 30px; }
+.mu-btn.big { width: 58px; height: 58px; font-size: 34px; background: rgba(255, 255, 255, 0.92); color: #1c1c1e; text-shadow: none; }
+.mu-btn.big:disabled { opacity: 0.4; }
 .mu-btn[hidden] { display: none; }
 .mu-btn:active { transform: scale(0.92); }
-.mu-volume { display: flex; align-items: center; gap: 10px; font-size: 20px; }
-.mu-volume input { flex: 1; accent-color: #fff; height: 28px; }
-.mu-group { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
-.mu-note { font-size: 14px; color: var(--text-2); }
-.mu-tabs { display: flex; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 14px; }
-.mu-tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; font-size: 15px; font-weight: 600; color: var(--text-2); }
-.mu-tab.on { background: rgba(255, 255, 255, 0.16); color: #fff; }
-.mu-crumbs { display: flex; align-items: center; gap: 6px; font-weight: 600; }
-.mu-crumbs:empty { display: none; }
-.mu-btn.back { width: 36px; height: 36px; font-size: 24px; background: rgba(255, 255, 255, 0.12); }
-.mu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; max-height: 40vh; overflow-y: auto; }
-.mu-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 16px; text-align: left; background: rgba(255, 255, 255, 0.1); }
-.mu-item:active { background: rgba(255, 255, 255, 0.22); }
-.mu-thumb { position: relative; flex: none; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
-.mu-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
-.mu-item.has-thumb .mu-thumb img { opacity: 1; }
-.mu-name { flex: 1; min-width: 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.mu-go { font-size: 24px; color: var(--text-2); }
-.mu-empty { padding: 14px; color: var(--text-2); }
+.mu-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
+.mu-lib-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mu-btn.back { width: 34px; height: 34px; font-size: 24px; background: rgba(255, 255, 255, 0.14); }
+.mu-speakers { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: rgba(0, 0, 0, 0.16); }
+.mu-spk + .mu-spk { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.mu-spk.on { background: rgba(255, 255, 255, 0.1); }
+.mu-spk-top { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; text-align: left; }
+.mu-spk-top:disabled { opacity: 0.4; }
+.mu-spk-icon { font-size: 26px; width: 30px; text-align: center; }
+.mu-spk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mu-spk-text b { font-size: 16px; }
+.mu-spk-text small { font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-check { font-size: 26px; color: var(--text-3); }
+.mu-spk.on .mu-check { color: #fff; }
+.mu-vol { display: flex; align-items: center; gap: 10px; padding: 0 16px 12px 60px; font-size: 18px; color: var(--text-2); }
+.mu-vol input { flex: 1; height: 28px; accent-color: #fff; }
+.mu-airplay { display: flex; align-items: center; gap: 8px; margin: 0 16px 8px 60px; padding: 8px 14px; border-radius: 99px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
+.mu-hint { padding: 0 16px 12px 60px; font-size: 13px; color: var(--text-2); }
+.mu-tabs { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.2); }
+.mu-tab { padding: 6px 14px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.mu-tab.on { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
+.mu-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px; max-height: 38vh; overflow-y: auto; padding: 2px; }
+.mu-card { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.mu-cover { position: relative; aspect-ratio: 1; border-radius: 14px; display: grid; place-items: center; font-size: 38px; overflow: hidden; background: linear-gradient(150deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); transition: transform 0.2s; }
+.mu-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.mu-card.has-cover .mu-cover img { opacity: 1; }
+.mu-card:active .mu-cover { transform: scale(0.95); }
+.mu-card.started .mu-cover { box-shadow: 0 0 0 3px #FF2D55; }
+.mu-card-title { font-size: 14px; font-weight: 600; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mu-empty { grid-column: 1 / -1; padding: 10px 2px; color: var(--text-2); }

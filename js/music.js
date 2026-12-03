@@ -178,106 +178,135 @@ export function openMusic() {
   }
   const parts = ctx.openPanel('Music', (body) => buildPanel(body));
   parts.setHeader('Music', '', 'mdi-music', '#FF2D55');
-  parts.sheet.classList.add('wide', 'music');
+  parts.sheet.classList.add('music');
 }
 
 function buildPanel(body) {
   body.innerHTML = `
-    <div class="mu-label">Play on</div>
-    <div class="mu-chips"></div>
     <div class="mu-now">
       <div class="mu-art"><i class="mdi"></i></div>
-      <div class="mu-meta"><div class="mu-title"></div><div class="mu-sub"></div></div>
-      <div class="mu-transport"></div>
+      <div class="mu-meta">
+        <div class="mu-title"></div>
+        <div class="mu-sub"></div>
+        <div class="mu-transport"></div>
+      </div>
     </div>
-    <div class="mu-extra"></div>
-    <div class="mu-tabs"></div>
-    <div class="mu-crumbs"></div>
-    <div class="mu-list"></div>`;
-  const chips = body.querySelector('.mu-chips');
+    <section class="mu-section">
+      <div class="mu-head"><span>Speakers</span></div>
+      <div class="mu-speakers"></div>
+    </section>
+    <section class="mu-section">
+      <div class="mu-head"><span class="mu-lib-title"></span><span class="mu-tabs"></span></div>
+      <div class="mu-shelf"></div>
+    </section>`;
   const tr = body.querySelector('.mu-transport');
-  const extra = body.querySelector('.mu-extra');
+  const spk = body.querySelector('.mu-speakers');
   const tabs = body.querySelector('.mu-tabs');
-  const list = body.querySelector('.mu-list');
-  const crumbs = body.querySelector('.mu-crumbs');
+  const shelf = body.querySelector('.mu-shelf');
+  const libTitle = body.querySelector('.mu-lib-title');
 
   const btn = (icon, label, fn, cls = '') => {
     const b = h('button', `mu-btn ${cls}`, `<i class="mdi ${icon}"></i>`);
     b.setAttribute('aria-label', label);
-    b.addEventListener('click', fn);
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); fn(); });
     return b;
   };
-  const prev = btn('mdi-skip-previous', 'Previous', () => transport(target, 'media_previous_track'));
-  const play = btn('mdi-play', 'Play or pause', () => transport(target, 'media_play_pause'), 'big');
-  const next = btn('mdi-skip-next', 'Next', () => transport(target, 'media_next_track'));
-  const airplay = btn('mdi-cast-audio', 'AirPlay', showAirPlay, 'airplay');
-  tr.append(prev, play, next, airplay);
+  const prev = btn('mdi-skip-previous', 'Previous', () => transport(leader(), 'media_previous_track'));
+  const play = btn('mdi-play', 'Play or pause', () => transport(leader(), 'media_play_pause'), 'big');
+  const next = btn('mdi-skip-next', 'Next', () => transport(leader(), 'media_next_track'));
+  tr.append(prev, play, next);
 
-  // Volume for the chosen speaker. (The iPad's own volume is set with its buttons.)
-  const volRow = h('div', 'mu-volume', '<i class="mdi mdi-volume-low"></i><input type="range" min="0" max="100" step="1" aria-label="Volume"><i class="mdi mdi-volume-high"></i>');
-  const vol = volRow.querySelector('input');
-  let sliding = false;
-  const sendVol = throttle((val) => ctx.call('media_player', 'volume_set', { entity_id: target, volume_level: val / 100 }), 300);
-  vol.addEventListener('input', () => { sliding = true; sendVol(Number(vol.value)); });
-  vol.addEventListener('change', () => { sliding = false; sendVol(Number(vol.value)); });
+  /* ----- which speakers are in use ----- */
+  const leader = () => (target === IPAD ? IPAD : leaderOf(ctx.state(target) || { entity_id: target, attributes: {} }));
+  const selected = () => {
+    if (target === IPAD) return [IPAD];
+    const e = ctx.state(target);
+    const ids = (cfg().speakers || []);
+    const members = e && canGroup(e) ? e.attributes.group_members.filter((m) => ids.includes(m)) : [];
+    return members.length ? members : [target];
+  };
+  const busy = (id) => ['playing', 'paused'].includes(ctx.state(id)?.state);
 
-  // Library: Sonos favourites (speaker only) and radio (anywhere).
-  let tab = null;
-  let stack = []; // [{ title, load }]
-  const openLevel = async (level) => {
-    list.innerHTML = '<div class="mu-empty">Loading…</div>';
-    paintCrumbs();
-    try {
-      const items = await level.load();
-      if (stack[stack.length - 1] !== level) return;
-      showItems(items);
-    } catch (err) {
-      list.innerHTML = '';
-      list.appendChild(h('div', 'mu-empty', '')).textContent = `Couldn't load this list (${err.message}).`;
+  const toggle = (id) => {
+    const sel = selected();
+    const e = id === IPAD ? null : ctx.state(id);
+    const lead = ctx.state(leader());
+    if (sel.includes(id)) {
+      if (sel.length < 2 || !e || !canGroup(e)) return; // the only one: nothing to take away
+      ctx.call('media_player', 'unjoin', { entity_id: id });
+      if (id === target) target = sel.find((x) => x !== id);
+      return;
     }
+    // Add it to what's playing when both can share (Sonos); otherwise switch to it.
+    if (e && lead && target !== IPAD && canGroup(e) && canGroup(lead) && busy(lead.entity_id)) {
+      ctx.call('media_player', 'join', { entity_id: lead.entity_id, group_members: [id] });
+      return;
+    }
+    target = id;
+    paint();
+    if (tab === 'favourites') showTab(tab); // each speaker has its own favourites
+    else paintTabs();
   };
-  const paintCrumbs = () => {
-    crumbs.innerHTML = '';
-    if (stack.length < 2) return;
-    const back = btn('mdi-chevron-left', 'Back', () => { stack.pop(); openLevel(stack[stack.length - 1]); }, 'back');
-    const label = h('span');
-    label.textContent = stack[stack.length - 1].title;
-    crumbs.append(back, label);
+
+  const statusOf = (id) => {
+    if (id === IPAD) {
+      if (ipadPlaying()) return ipadOnAirPlay() ? `${ipad.station?.title || 'Radio'} · via AirPlay` : ipad.station?.title || 'Playing';
+      return 'Radio from this iPad';
+    }
+    const e = ctx.state(id);
+    if (down(e)) return 'Not responding';
+    const a = e.attributes;
+    if (e.state === 'playing') return a.media_title || 'Playing';
+    if (e.state === 'paused') return a.media_title ? `Paused · ${a.media_title}` : 'Paused';
+    return 'Not playing';
   };
-  const thumb = async (img, src) => {
-    if (!src) return;
-    try {
-      img.src = src.startsWith('/') ? ctx.url(await ctx.conn().signPath(src)) : src;
-    } catch { /* leave the icon */ }
+
+  let sliding = null;
+  const sendVol = throttle((id, val) => ctx.call('media_player', 'volume_set', { entity_id: id, volume_level: val / 100 }), 300);
+
+  const paintSpeakers = () => {
+    const sel = selected();
+    const ids = [IPAD, ...speakers().map((e) => e.entity_id)];
+    spk.replaceChildren(...ids.map((id) => {
+      const e = id === IPAD ? null : ctx.state(id);
+      const on = sel.includes(id);
+      const row = h('div', `mu-spk${on ? ' on' : ''}${id !== IPAD && down(e) ? ' off' : ''}`);
+      const top = h('button', 'mu-spk-top', `<i class="mdi ${id === IPAD ? 'mdi-tablet' : /homepod/i.test(id) ? 'mdi-speaker-wireless' : 'mdi-speaker'} mu-spk-icon"></i><span class="mu-spk-text"><b></b><small></small></span><i class="mdi ${on ? 'mdi-check-circle' : 'mdi-checkbox-blank-circle-outline'} mu-check"></i>`);
+      top.querySelector('b').textContent = id === IPAD ? 'This iPad' : nameOf(e);
+      top.querySelector('small').textContent = statusOf(id);
+      top.disabled = id !== IPAD && down(e);
+      top.addEventListener('click', () => toggle(id));
+      row.appendChild(top);
+      if (on && id === IPAD) {
+        const air = h('button', 'mu-airplay', '<i class="mdi mdi-cast-audio"></i><span></span>');
+        air.querySelector('span').textContent = ipadOnAirPlay() ? 'Playing on an AirPlay speaker — change' : 'Send to an AirPlay speaker…';
+        air.addEventListener('click', showAirPlay);
+        if (player().webkitShowPlaybackTargetPicker) row.appendChild(air);
+        row.appendChild(h('div', 'mu-hint', 'Volume: the iPad’s own buttons'));
+      } else if (on && e?.attributes.volume_level != null) {
+        const vol = h('div', 'mu-vol', '<i class="mdi mdi-volume-low"></i><input type="range" min="0" max="100" step="1"><i class="mdi mdi-volume-high"></i>');
+        const input = vol.querySelector('input');
+        input.setAttribute('aria-label', `${nameOf(e)} volume`);
+        input.value = sliding?.id === id ? sliding.value : Math.round(e.attributes.volume_level * 100);
+        input.addEventListener('input', () => { sliding = { id, value: input.value }; sendVol(id, Number(input.value)); });
+        input.addEventListener('change', () => { sendVol(id, Number(input.value)); setTimeout(() => { if (sliding?.id === id) sliding = null; }, 1500); });
+        row.appendChild(vol);
+      }
+      return row;
+    }));
   };
-  const showItems = (items) => {
-    list.innerHTML = '';
-    if (!items.length) { list.appendChild(h('div', 'mu-empty', 'Nothing here.')); return; }
-    items.slice(0, 80).forEach((item) => {
-      const row = h('button', 'mu-item', `<span class="mu-thumb"><i class="mdi ${item.can_play ? 'mdi-music-note' : 'mdi-folder-music'}"></i><img alt=""></span><span class="mu-name"></span><i class="mdi ${item.can_play ? 'mdi-play-circle' : 'mdi-chevron-right'} mu-go"></i>`);
-      row.querySelector('.mu-name').textContent = item.title;
-      const img = row.querySelector('img');
-      img.addEventListener('load', () => row.classList.add('has-thumb'));
-      thumb(img, item.thumbnail);
-      row.addEventListener('click', () => {
-        if (item.can_play) playItem(item);
-        else if (item.can_expand) {
-          const level = { title: item.title, load: () => (tab === 'radio' ? browseSource(item.media_content_id) : browseSpeaker(item.media_content_type, item.media_content_id)) };
-          stack.push(level);
-          openLevel(level);
-        }
-      });
-      list.appendChild(row);
-    });
-  };
+
+  /* ----- music to choose from: favourites and radio, as cards ----- */
+  let tab = null;
+  let stack = [];
   const children = (r) => (r?.children || []).filter((c) => c.can_play || c.can_expand);
   const browseSource = async (id) => children(await ctx.conn().browseSource(id));
-  const browseSpeaker = async (type, id) => children(await ctx.conn().browseMedia(target, type, id));
+  const browseSpeaker = async (type, id) => children(await ctx.conn().browseMedia(leader(), type, id));
   const favourites = async () => {
     try {
       return await browseSpeaker('favorites', '');
     } catch {
-      const root = await ctx.conn().browseMedia(target);
+      const root = await ctx.conn().browseMedia(leader());
       const fav = (root.children || []).find((c) => /favou?rite/i.test(c.title));
       return fav ? browseSpeaker(fav.media_content_type, fav.media_content_id) : [];
     }
@@ -285,113 +314,105 @@ function buildPanel(body) {
   const radio = async () => {
     try { return await browseSource('media-source://radio_browser/popular'); } catch { return browseSource('media-source://radio_browser'); }
   };
+  const thumb = async (img, src) => {
+    if (!src) return;
+    try { img.src = src.startsWith('/') ? ctx.url(await ctx.conn().signPath(src)) : src; } catch { /* keep the icon */ }
+  };
+  const openLevel = async (level) => {
+    paintLibHead();
+    shelf.replaceChildren(h('div', 'mu-empty', 'Loading…'));
+    try {
+      const items = await level.load();
+      if (stack[stack.length - 1] !== level) return;
+      showCards(items);
+    } catch (err) {
+      const msg = tab === 'favourites' ? 'This speaker has no favourites to show.' : `Couldn't load stations (${err.message}).`;
+      shelf.replaceChildren(h('div', 'mu-empty', ''));
+      shelf.firstChild.textContent = msg;
+    }
+  };
+  const showCards = (items) => {
+    if (!items.length) { shelf.replaceChildren(h('div', 'mu-empty', 'Nothing here yet.')); return; }
+    shelf.replaceChildren(...items.slice(0, 60).map((item) => {
+      const card = h('button', 'mu-card', `<span class="mu-cover"><i class="mdi ${item.can_play ? (tab === 'radio' ? 'mdi-radio' : 'mdi-music') : 'mdi-folder-music'}"></i><img alt=""></span><span class="mu-card-title"></span>`);
+      card.querySelector('.mu-card-title').textContent = item.title;
+      const img = card.querySelector('img');
+      img.addEventListener('load', () => card.classList.add('has-cover'));
+      thumb(img, item.thumbnail);
+      card.addEventListener('click', () => {
+        if (item.can_play) {
+          playItem(item);
+          card.classList.add('started');
+          setTimeout(() => card.classList.remove('started'), 900);
+        } else if (item.can_expand) {
+          const level = { title: item.title, load: () => (tab === 'radio' ? browseSource(item.media_content_id) : browseSpeaker(item.media_content_type, item.media_content_id)) };
+          stack.push(level);
+          openLevel(level);
+        }
+      });
+      return card;
+    }));
+  };
+  const paintLibHead = () => {
+    libTitle.innerHTML = '';
+    if (stack.length > 1) {
+      const back = btn('mdi-chevron-left', 'Back', () => { stack.pop(); openLevel(stack[stack.length - 1]); }, 'back');
+      const t = h('span');
+      t.textContent = stack[stack.length - 1].title;
+      libTitle.append(back, t);
+    } else {
+      libTitle.textContent = 'Choose music';
+    }
+  };
   const showTab = (name) => {
     tab = name;
-    tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
     stack = [{ title: name === 'radio' ? 'Radio' : 'Favourites', load: name === 'radio' ? radio : favourites }];
+    paintTabs();
     openLevel(stack[0]);
   };
   const paintTabs = () => {
     const want = target === IPAD ? ['radio'] : ['favourites', 'radio'];
-    const have = [...tabs.querySelectorAll('button')].map((b) => b.dataset.tab);
-    if (want.join() !== have.join()) {
-      tabs.innerHTML = '';
-      want.forEach((t) => {
-        const b = h('button', 'mu-tab', t === 'radio' ? '<i class="mdi mdi-radio"></i> Radio' : '<i class="mdi mdi-star"></i> Favourites');
-        b.dataset.tab = t;
-        b.addEventListener('click', () => showTab(t));
-        tabs.appendChild(b);
-      });
-    }
+    tabs.replaceChildren(...want.map((t) => {
+      const b = h('button', `mu-tab${t === tab ? ' on' : ''}`, t === 'radio' ? 'Radio' : 'Favourites');
+      b.addEventListener('click', () => { if (t !== tab || stack.length > 1) showTab(t); });
+      return b;
+    }));
     if (!want.includes(tab)) showTab(want[0]);
-    else tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   };
 
   const playItem = (item) => {
-    if (target === IPAD) {
-      if (tab !== 'radio') return;
-      playOnIpad(item);
-      return;
-    }
+    if (target === IPAD) { if (tab === 'radio') playOnIpad(item); return; }
     ctx.call('media_player', 'play_media', {
-      entity_id: target,
+      entity_id: leader(),
       media_content_type: tab === 'radio' ? 'music' : item.media_content_type,
       media_content_id: item.media_content_id,
     });
   };
 
-  const choose = (id) => {
-    const changed = id !== target;
-    target = id;
-    paint();
-    if (changed && tab === 'favourites') showTab('favourites'); // each speaker has its own list
-  };
-
+  /* ----- now playing ----- */
   const paint = () => {
-    // "Play on" chips
-    const ids = [IPAD, ...speakers().map((e) => e.entity_id)];
-    chips.innerHTML = '';
-    ids.forEach((id) => {
-      const e = id === IPAD ? null : ctx.state(id);
-      const off = id !== IPAD && down(e);
-      const live = id === IPAD ? ipadPlaying() : e?.state === 'playing';
-      const c = h('button', `mu-chip${id === target ? ' on' : ''}${live ? ' live' : ''}`, `<i class="mdi ${id === IPAD ? 'mdi-tablet' : 'mdi-speaker'}"></i><span></span>`);
-      c.querySelector('span').textContent = id === IPAD ? 'This iPad' : nameOf(e);
-      c.disabled = off;
-      c.addEventListener('click', () => choose(id));
-      chips.appendChild(c);
-    });
-
-    // Now playing on the chosen one
-    const i = info(target === IPAD ? IPAD : leaderOf(ctx.state(target) || { entity_id: target, attributes: {} }));
+    const id = leader();
+    const i = info(id);
+    const idle = id === IPAD ? !ipad.station : !busy(id);
     const art = body.querySelector('.mu-art');
-    art.style.backgroundImage = i.art ? `url("${i.art}")` : '';
-    art.classList.toggle('has-art', !!i.art);
-    art.querySelector('i').className = `mdi ${i.icon}`;
-    body.querySelector('.mu-title').textContent = target === IPAD && !ipad.station ? 'Pick a radio station' : i.title;
-    body.querySelector('.mu-sub').textContent = i.sub;
+    art.style.backgroundImage = i.art && !idle ? `url("${i.art}")` : '';
+    art.classList.toggle('has-art', !!i.art && !idle);
+    art.classList.toggle('playing', i.playing);
+    art.querySelector('i').className = `mdi ${idle ? 'mdi-music' : i.icon}`;
+    body.querySelector('.mu-title').textContent = idle ? 'Nothing playing' : i.title;
+    const where = id === IPAD ? 'This iPad' : selected().map((x) => nameOf(ctx.state(x) || { entity_id: x, attributes: {} })).join(' + ');
+    body.querySelector('.mu-sub').textContent = idle ? `Choose music below to play on ${where}` : [id === IPAD ? 'Radio' : ctx.state(id)?.attributes.media_artist, where].filter(Boolean).join(' · ');
     play.querySelector('i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
-    prev.hidden = next.hidden = target === IPAD;
-    airplay.hidden = target !== IPAD || !ipad.audio?.webkitShowPlaybackTargetPicker;
-    airplay.classList.toggle('active', ipadOnAirPlay());
-
-    // Volume, and grouping for speakers that can join others (Sonos)
-    extra.innerHTML = '';
-    if (target !== IPAD) {
-      const e = ctx.state(target);
-      if (e?.attributes.volume_level != null) {
-        if (!sliding) vol.value = Math.round(e.attributes.volume_level * 100);
-        extra.appendChild(volRow);
-      }
-      if (e && canGroup(e)) {
-        const others = speakers().filter((x) => x.entity_id !== target && canGroup(x) && !down(x));
-        if (others.length) {
-          const row = h('div', 'mu-group', '<div class="mu-label">Also play in</div><div class="mu-chips small"></div>');
-          others.forEach((x) => {
-            const joined = e.attributes.group_members.includes(x.entity_id);
-            const c = h('button', `mu-chip${joined ? ' on' : ''}`, `<i class="mdi ${joined ? 'mdi-check' : 'mdi-plus'}"></i><span></span>`);
-            c.querySelector('span').textContent = nameOf(x);
-            c.addEventListener('click', () => {
-              if (joined) ctx.call('media_player', 'unjoin', { entity_id: x.entity_id });
-              else ctx.call('media_player', 'join', { entity_id: leaderOf(e), group_members: [x.entity_id] });
-            });
-            row.querySelector('.mu-chips').appendChild(c);
-          });
-          extra.appendChild(row);
-        }
-      }
-    } else if (!ipad.audio?.webkitShowPlaybackTargetPicker) {
-      extra.appendChild(h('div', 'mu-note', 'To send it to a speaker, open the dashboard in Safari and use the AirPlay button.'));
-    } else {
-      extra.appendChild(h('div', 'mu-note', 'Plays from the iPad. Tap the AirPlay button to choose a speaker; use the iPad’s volume buttons.'));
-    }
-    paintTabs();
+    play.disabled = idle;
+    prev.hidden = next.hidden = id === IPAD;
+    paintSpeakers();
   };
 
   const root = body.closest('.sheet-backdrop');
   panel = () => { if (!root?.isConnected) { panel = null; return; } paint(); };
   player(); // so AirPlay availability is known
   paint();
+  paintTabs();
 }
 
 /* ---------------- keeping it up to date ---------------- */
