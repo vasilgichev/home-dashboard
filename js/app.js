@@ -1521,7 +1521,7 @@ async function start() {
 
   $('#settings-btn').addEventListener('click', openSettings);
   setupFullscreen();
-  initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress });
+  initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
   $('#rooms-btn').addEventListener('click', openRooms);
   const pager = $('#pager');
   pager.addEventListener('scroll', () => {

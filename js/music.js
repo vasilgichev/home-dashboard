@@ -209,12 +209,23 @@ function recalled(id) {
   return r && Date.now() - r.at < REMEMBER_MS ? r : null;
 }
 
+/**
+ * Has this speaker got music to show and resume? Paused speakers report all sorts of states
+ * ("paused", but also "idle" or "on"), with or without the song: anything not playing that
+ * still names a song, or whose song we remember, counts as paused.
+ */
+function hasMusic(id) {
+  const e = ctx.state(id);
+  if (!e || down(e) || e.state === 'off') return false;
+  return e.state === 'playing' || e.state === 'paused' || !!e.attributes.media_title || !!recalled(id);
+}
+
 /** What the tile shows: the iPad if it's playing, else a speaker playing, else one paused. */
 function nowPlaying() {
   if (ipadPlaying()) return IPAD;
   const list = speakers().filter((e) => !down(e));
   list.forEach(remember);
-  const pick = list.find((e) => e.state === 'playing') || list.find((e) => e.state === 'paused' && e.attributes.media_title);
+  const pick = list.find((e) => e.state === 'playing') || list.find((e) => e.state !== 'off' && e.attributes.media_title);
   if (pick) return leaderOf(pick);
   const latest = list.map((e) => ({ id: e.entity_id, r: recalled(e.entity_id) })).filter((x) => x.r).sort((x, y) => y.r.at - x.r.at)[0];
   return latest ? leaderOf(ctx.state(latest.id)) : null;
@@ -257,6 +268,14 @@ function transport(id, service) {
   const e = ctx.state(id);
   if (service === 'media_play_pause' && e && e.state !== 'playing') { resume(id); return; }
   ctx.call('media_player', service, { entity_id: id });
+  if (service === 'media_play_pause' && ctx.report) {
+    // What does the speaker report once paused? (Written to Home Assistant's log.)
+    setTimeout(() => {
+      const s = ctx.state(id);
+      const a = s?.attributes || {};
+      ctx.report(`after pause: ${id} state=${s?.state} title=${a.media_title ? 'yes' : 'no'} content=${a.media_content_id ? 'yes' : 'no'} queue=${a.active_queue || '-'} members=${(a.group_members || []).join('+')}`);
+    }, 5000);
+  }
 }
 
 /* ---------------- the Home tile ---------------- */
@@ -375,7 +394,7 @@ function buildPanel(body) {
     const members = e && canGroup(e) ? e.attributes.group_members.filter((m) => ids.includes(m)) : [];
     return members.length ? members : [target];
   };
-  const busy = (id) => ['playing', 'paused'].includes(ctx.state(id)?.state) || !!recalled(id);
+  const busy = (id) => hasMusic(id);
 
   const toggle = (id) => {
     const sel = selected();
@@ -411,7 +430,7 @@ function buildPanel(body) {
       const artist = a.media_artist || (!a.media_title && recalled(id)?.artist);
       return title ? [title, artist].filter(Boolean).join(' · ') : 'Playing';
     }
-    if (e.state === 'paused' && a.media_title) return `Paused · ${a.media_title}`;
+    if (e.state !== 'off' && a.media_title) return `Paused · ${a.media_title}`;
     const r = recalled(id);
     if (r) return `Paused · ${r.title}`;
     if (e.state === 'paused') return 'Paused';
