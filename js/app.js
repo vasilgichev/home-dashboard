@@ -1452,7 +1452,14 @@ function setupFullscreen() {
   b.addEventListener('click', async () => {
     try { await enterFullscreen(); } catch (err) { toast(`Full screen isn't available: ${err.message}`); }
   });
-  const sync = () => { b.hidden = isFullscreen(); layout(); };
+  let was = isFullscreen();
+  const sync = () => {
+    const now = isFullscreen();
+    if (was && !now) { report(`left full screen: focused=${describe(document.activeElement)}`); }
+    was = now;
+    b.hidden = now;
+    layout();
+  };
   document.addEventListener('fullscreenchange', sync);
   document.addEventListener('webkitfullscreenchange', sync);
   $('#chrome').prepend(b);

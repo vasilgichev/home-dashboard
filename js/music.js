@@ -739,10 +739,27 @@ function buildPanel(body) {
   const openKeyboard = () => { if (kbd.hidden && tab === 'search') { paintKeyboard(); kbd.hidden = false; searchBar.classList.add('typing'); } };
   const closeKeyboard = () => { kbd.hidden = true; searchBar.classList.remove('typing'); };
   if (ownKeys) {
+    // The box only shows the words: it never takes focus, because a focused text box (even a
+    // read-only one) is what makes Safari on the iPad drop out of full screen.
     searchInput.readOnly = true;
+    searchInput.disabled = true; // can't be focused at all
     searchInput.setAttribute('inputmode', 'none');
     searchBar.addEventListener('click', openKeyboard);
+    // Below the results, not over them: the results shrink to make room.
     shelf.parentElement.appendChild(kbd);
+    // A keyboard attached to the iPad types straight into the search, with no box focused.
+    document.addEventListener('keydown', (ev) => {
+      if (tab !== 'search' || searchBar.hidden || !searchBar.isConnected || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement !== searchInput) return;
+      if (ev.key === 'Enter') { ev.preventDefault(); closeKeyboard(); clearTimeout(searchTimer); runSearch(); return; }
+      if (ev.key === 'Escape') { closeKeyboard(); return; }
+      if (ev.key === 'Backspace') { ev.preventDefault(); setQuery([...query].slice(0, -1).join('')); searchBar.classList.add('typing'); return; }
+      if ([...ev.key].length !== 1) return;
+      ev.preventDefault();
+      kbd.hidden = true; // the real keys are in use: give the room back to the results
+      setQuery(query + ev.key);
+      searchBar.classList.add('typing');
+    });
   }
 
   paintKinds();
