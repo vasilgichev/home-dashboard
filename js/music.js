@@ -151,9 +151,54 @@ function remember(e) {
   if (!e || e.state !== 'playing' || !e.attributes.media_title) return;
   const a = e.attributes;
   const old = lastPlayed.get(e.entity_id);
-  if (old && old.title === a.media_title && old.artist === (a.media_artist || '') && Date.now() - old.at < 60_000) return;
-  lastPlayed.set(e.entity_id, { title: a.media_title, artist: a.media_artist || '', at: Date.now() });
+  const uri = a.media_content_id || old?.uri;
+  if (old && old.title === a.media_title && old.artist === (a.media_artist || '') && old.uri === uri && Date.now() - old.at < 60_000) return;
+  // Keep what was picked (a playlist or album) so a lost queue can be rebuilt on resume.
+  lastPlayed.set(e.entity_id, { title: a.media_title, artist: a.media_artist || '', uri, pick: old?.pick, at: Date.now() });
+  saveLastPlayed();
+}
+
+function saveLastPlayed() {
   try { localStorage.setItem('hd.music.last', JSON.stringify(Object.fromEntries(lastPlayed))); } catch { /* private mode */ }
+}
+
+/** Note what was chosen to play on a speaker (a playlist, album, artist or song). */
+function rememberPick(speaker, item) {
+  const old = lastPlayed.get(speaker) || {};
+  lastPlayed.set(speaker, { ...old, pick: { uri: item.uri, type: item.media_type, title: item.name }, at: Date.now() });
+  saveLastPlayed();
+}
+
+/*
+ * Resume. Music Assistant sometimes empties a speaker's queue while it is paused, and then
+ * "play" does nothing ("queue is empty"). In that case start the remembered song again and
+ * put the rest of what it came from (playlist, album) after it, so pausing never loses it.
+ */
+async function resume(id) {
+  const e = ctx.state(id);
+  try {
+    await ctx.conn().callService('media_player', 'media_play', { entity_id: id });
+    return;
+  } catch (err) {
+    if (!isMA(e)) { ctx.toast(`Couldn't resume: ${err.message}`); return; }
+  }
+  const r = lastPlayed.get(id);
+  if (!r?.uri && !r?.pick) { ctx.toast('Nothing to resume here. Choose some music below.'); return; }
+  ctx.toast(`Starting ${r.title || r.pick?.title} again`);
+  try {
+    const playSong = r.uri && r.uri !== r.pick?.uri;
+    await ctx.conn().callService('music_assistant', 'play_media', {
+      entity_id: id,
+      media_id: playSong ? r.uri : r.pick.uri,
+      media_type: playSong ? 'track' : r.pick.type,
+      enqueue: 'replace',
+    });
+    if (playSong && r.pick?.uri) {
+      await ctx.conn().callService('music_assistant', 'play_media', { entity_id: id, media_id: r.pick.uri, media_type: r.pick.type, enqueue: 'add' });
+    }
+  } catch (err) {
+    ctx.toast(`Couldn't start it again: ${err.message}`);
+  }
 }
 
 /** The remembered song for a speaker that isn't playing and has nothing else to show. */
@@ -208,7 +253,10 @@ function transport(id, service) {
     if (service === 'media_play_pause') { if (a.paused) a.play().catch(() => {}); else a.pause(); }
     return;
   }
-  if (id) ctx.call('media_player', service, { entity_id: id });
+  if (!id) return;
+  const e = ctx.state(id);
+  if (service === 'media_play_pause' && e && e.state !== 'playing') { resume(id); return; }
+  ctx.call('media_player', service, { entity_id: id });
 }
 
 /* ---------------- the Home tile ---------------- */
@@ -509,7 +557,10 @@ function buildPanel(body) {
     sub: [KIND_LABEL[item.media_type]?.replace(/s$/, ''), (item.artists || []).map((a) => a.name).join(', ')].filter(Boolean).join(' · '),
     thumbnail: typeof item.image === 'string' ? item.image : item.image?.path,
     icon: { artist: 'mdi-account-music', album: 'mdi-album', playlist: 'mdi-playlist-music', radio: 'mdi-radio' }[item.media_type] || 'mdi-music',
-    play: () => ctx.call('music_assistant', 'play_media', { entity_id: leader(), media_id: item.uri, media_type: item.media_type, enqueue: 'replace' }),
+    play: () => {
+      rememberPick(leader(), item);
+      return ctx.call('music_assistant', 'play_media', { entity_id: leader(), media_id: item.uri, media_type: item.media_type, enqueue: 'replace' });
+    },
   });
   const assistant = () => cfg().assistant;
   const library = async () => {

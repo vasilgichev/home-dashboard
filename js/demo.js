@@ -272,7 +272,12 @@ export class DemoConnection extends EventTarget {
         return this.set(id, null, { group_members: [id] });
       }
       case 'music_assistant.play_media':
-        return this.set(id, 'playing', { media_title: data.media_id.split('/').pop().replace(/_/g, ' '), media_artist: 'Apple Music' });
+        if (data.enqueue === 'add') { this.queueAdds = (this.queueAdds || []).concat(data.media_id); return undefined; }
+        this.queueEmpty = false;
+        return this.set(id, 'playing', { media_title: data.media_id.split('/').pop().replace(/_/g, ' '), media_artist: 'Apple Music', media_content_id: data.media_type === 'track' ? data.media_id : `apple_music://track/first_of_${data.media_id.split('/').pop()}` });
+      case 'media_player.media_play':
+        if (this.queueEmpty) throw new Error('Resume queue requested but queue is empty');
+        return this.set(id, 'playing');
       case 'media_player.media_play_pause': return this.set(id, s.state === 'playing' ? 'paused' : 'playing');
       case 'media_player.media_play': return this.set(id, 'playing');
       case 'media_player.media_pause': return this.set(id, 'paused');
