@@ -1151,3 +1151,28 @@ button {
 
 .mu-spk-icon.model { display: block; width: 28px; height: 28px; opacity: 0.95; }
 .mu-spk-icon.model svg { width: 100%; height: 100%; display: block; }
+
+/* Appliances tile: one row per machine. */
+.tile.appl-tile { grid-column: span 2; padding: calc(var(--cell) * 0.07) calc(var(--cell) * 0.09); display: flex; align-items: center; }
+.tile.appl-tile.tall { grid-row: span 2; }
+.ap-rows { width: 100%; display: flex; flex-direction: column; justify-content: space-evenly; gap: calc(var(--cell) * 0.04); height: 100%; }
+.ap-row { display: flex; align-items: center; gap: calc(var(--cell) * 0.07); min-width: 0; }
+.ap-icon { flex: none; display: grid; place-items: center; width: calc(var(--cell) * 0.26); height: calc(var(--cell) * 0.26); border-radius: 50%; background: rgba(255, 255, 255, 0.14); font-size: calc(var(--cell) * 0.15); }
+.ap-text { flex: 1; min-width: 0; }
+.ap-name { font-size: clamp(13px, calc(var(--cell) * 0.095), 17px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-sub { font-size: clamp(12px, calc(var(--cell) * 0.08), 15px); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-bar { margin-top: 4px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.ap-bar[hidden] { display: none; }
+.ap-bar span { display: block; height: 100%; width: 0; border-radius: 2px; background: #fff; transition: width 0.6s ease; }
+.ap-end { flex: none; font-size: clamp(13px, calc(var(--cell) * 0.09), 17px); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ap-row.off, .ap-row.idle { opacity: 0.55; }
+.ap-row.running .ap-icon, .ap-row.paused .ap-icon { background: #0A84FF; }
+.ap-row.running:not([data-kind="dishwasher"]) .ap-icon i { animation: ap-spin 2.4s linear infinite; }
+.ap-row.running .ap-sub, .ap-row.paused .ap-sub { color: #fff; }
+.ap-row.done .ap-icon { background: #30D158; }
+.ap-row.done .ap-sub { color: #fff; font-weight: 600; }
+.ap-row.error .ap-icon { background: #FF453A; }
+.ap-row.error .ap-sub { color: #fff; font-weight: 600; }
+.ap-row.waiting .ap-icon { background: rgba(10, 132, 255, 0.45); }
+@keyframes ap-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ap-row.running .ap-icon i { animation: none; } }

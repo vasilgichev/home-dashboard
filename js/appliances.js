@@ -1,0 +1,166 @@
+// Appliances tile on the home face: washer, dryer, dishwasher. One row each with what it is
+// doing and how long is left. Works with Home Connect (Neff/Bosch/Siemens), LG ThinQ and Miele.
+
+let ctx = null;
+const tiles = new Set();
+
+const KIND_ICON = {
+  dishwasher: 'mdi-dishwasher',
+  washer: 'mdi-washing-machine',
+  dryer: 'mdi-tumble-dryer',
+};
+
+// What each integration's status words mean.
+const OFF = ['off', 'power_off', 'inactive', 'sleep', 'unavailable', 'unknown', 'not_connected'];
+const IDLE = ['ready', 'initial', 'on', 'standby', 'idle', 'cancel', 'aborting'];
+const PAUSED = ['pause', 'paused'];
+const DONE = ['finished', 'end', 'programme_ended', 'program_ended', 'complete', 'completed', 'rinse_hold'];
+const ERROR = ['error', 'failure', 'actionrequired', 'action_required', 'service'];
+const WAITING = ['delayedstart', 'delayed_start', 'reservation', 'waiting_to_start', 'programmed'];
+
+// Home Connect can report "BSH.Common.EnumType.OperationState.Run": keep the last word.
+const word = (raw) => String(raw || '').split('.').pop().toLowerCase().replace(/\s+/g, '_');
+
+function phaseOf(raw) {
+  const s = word(raw);
+  if (OFF.includes(s)) return 'off';
+  if (IDLE.includes(s)) return 'idle';
+  if (PAUSED.includes(s)) return 'paused';
+  if (DONE.includes(s)) return 'done';
+  if (ERROR.includes(s)) return 'error';
+  if (WAITING.includes(s)) return 'waiting';
+  return 'running'; // run, running, in_use, washing, rinsing, spinning, drying, detecting…
+}
+
+const pretty = (s) => {
+  const t = String(s || '').replace(/_/g, ' ').trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+};
+
+/** Minutes left: from a duration sensor (min/h/s) or a finish-time sensor. */
+function minutesLeft(a) {
+  if (a.remaining) {
+    const e = ctx.state(a.remaining);
+    const n = e && parseFloat(e.state);
+    if (Number.isFinite(n)) {
+      const unit = (e.attributes.unit_of_measurement || 'min').toLowerCase();
+      if (unit.startsWith('h')) return Math.round(n * 60);
+      if (unit === 's') return Math.round(n / 60);
+      return Math.round(n);
+    }
+    // "1:25:00" style
+    const m = e && /^(\d+):(\d\d)(?::\d\d)?$/.exec(e.state);
+    if (m) return Number(m[1]) * 60 + Number(m[2]);
+  }
+  if (a.finish) {
+    const e = ctx.state(a.finish);
+    const t = e && Date.parse(e.state);
+    if (Number.isFinite(t)) return Math.max(0, Math.round((t - Date.now()) / 60000));
+  }
+  return null;
+}
+
+function progressOf(a, left) {
+  if (a.progress) {
+    const n = parseFloat(ctx.state(a.progress)?.state);
+    if (Number.isFinite(n)) return Math.min(100, Math.max(0, n));
+  }
+  if (a.total && left != null) {
+    const e = ctx.state(a.total);
+    const total = e && parseFloat(e.state);
+    if (total > 0) return Math.min(100, Math.max(0, 100 - (left / total) * 100));
+  }
+  return null;
+}
+
+const fmtLeft = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`);
+const fmtClock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+/** Everything the row needs for one appliance. */
+function describe(a) {
+  const st = ctx.state(a.status);
+  const raw = st ? st.state : 'unavailable';
+  const phase = phaseOf(raw);
+  const left = phase === 'running' || phase === 'paused' || phase === 'waiting' ? minutesLeft(a) : null;
+  const prog = phase === 'running' || phase === 'paused' ? progressOf(a, left) : null;
+  const step = a.phase && ctx.state(a.phase)?.state;
+  let text;
+  switch (phase) {
+    case 'off': text = 'Off'; break;
+    case 'idle': text = 'Ready'; break;
+    case 'done': {
+      const at = st?.last_changed ? new Date(st.last_changed) : null;
+      text = at ? `Done at ${fmtClock(at)}` : 'Done';
+      break;
+    }
+    case 'error': text = word(raw).includes('action') ? 'Needs attention' : 'Problem'; break;
+    case 'waiting': text = left != null ? `Starts later · ends in ${fmtLeft(left)}` : 'Starts later'; break;
+    case 'paused': text = left != null ? `Paused · ${fmtLeft(left)} left` : 'Paused'; break;
+    default: {
+      const w = word(raw);
+      const what = step && !['unknown', 'unavailable', 'none', ''].includes(String(step).toLowerCase()) ? pretty(word(step))
+        : (['run', 'running', 'in_use'].includes(w) ? 'Running' : pretty(w));
+      text = left != null ? `${what} · ${fmtLeft(left)} left` : what;
+    }
+  }
+  const ends = left != null && phase === 'running' ? new Date(Date.now() + left * 60000) : null;
+  return { phase, text, prog, ends };
+}
+
+export function appliancesEnabled() {
+  return !!ctx && (ctx.config.appliances || []).some((a) => ctx.state(a.status));
+}
+
+export function appliancesTile() {
+  const list = ctx.config.appliances.filter((a) => ctx.state(a.status));
+  const el = document.createElement('div');
+  el.className = `tile glass appl-tile wide${list.length > 2 ? ' tall' : ''}`;
+  el.innerHTML = '<div class="ap-rows"></div>';
+  const rows = el.querySelector('.ap-rows');
+  list.forEach((a) => {
+    const r = document.createElement('div');
+    r.className = 'ap-row';
+    r.innerHTML = `<div class="ap-icon"><i class="mdi ${a.icon || KIND_ICON[a.kind] || 'mdi-washing-machine'}"></i></div>
+      <div class="ap-text"><div class="ap-name"></div><div class="ap-sub"></div><div class="ap-bar"><span></span></div></div>
+      <div class="ap-end"></div>`;
+    r.querySelector('.ap-name').textContent = a.name;
+    r.dataset.status = a.status;
+    r.dataset.kind = a.kind || '';
+    rows.appendChild(r);
+  });
+  tiles.add(el);
+  paintTile(el);
+  return el;
+}
+
+function paintTile(el) {
+  if (!el.isConnected && el.dataset.painted) { tiles.delete(el); return; }
+  el.dataset.painted = '1';
+  const list = ctx.config.appliances;
+  let busy = 0;
+  el.querySelectorAll('.ap-row').forEach((r) => {
+    const a = list.find((x) => x.status === r.dataset.status);
+    if (!a) return;
+    const d = describe(a);
+    r.className = `ap-row ${d.phase}`; // data-kind stays
+    r.querySelector('.ap-sub').textContent = d.text;
+    const bar = r.querySelector('.ap-bar');
+    bar.hidden = d.prog == null;
+    if (d.prog != null) bar.firstElementChild.style.width = `${d.prog}%`;
+    r.querySelector('.ap-end').textContent = d.ends ? fmtClock(d.ends) : '';
+    if (['running', 'paused', 'done', 'error'].includes(d.phase)) busy += 1;
+  });
+  el.classList.toggle('active', busy > 0);
+}
+
+/** Called for every state change: repaint if it is one of ours. */
+export function appliancesStateChanged(id) {
+  if (!ctx || !tiles.size) return;
+  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.phase].includes(id));
+  if (ours) tiles.forEach(paintTile);
+}
+
+export function initAppliances(context) {
+  ctx = context;
+  setInterval(() => tiles.forEach(paintTile), 30_000); // the minutes count down between updates
+}

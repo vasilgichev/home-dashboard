@@ -47,6 +47,27 @@ window.DASHBOARD_CONFIG = {
     confirm: true,
   },
 
+  // Appliances tile on the home face: one row per machine with what it's doing and the time
+  // left. kind = dishwasher, washer or dryer (for the icon). status = its state sensor;
+  // remaining = time-left sensor, or finish = finish-time sensor; progress = % sensor;
+  // total = whole-programme time sensor (used for the bar if there is no %).
+  appliances: [
+    {
+      name: 'Dishwasher',
+      kind: 'dishwasher',
+      status: 'sensor.bistritsa_dishwasher_operation_state',
+      finish: 'sensor.bistritsa_dishwasher_programme_finish_time',
+      progress: 'sensor.bistritsa_dishwasher_programme_progress',
+    },
+    {
+      name: 'LG Washer',
+      kind: 'washer',
+      status: 'sensor.washer_current_status',
+      remaining: 'sensor.washer_remaining_time',
+      total: 'sensor.washer_total_time',
+    },
+  ],
+
   // Music tile on the home face: the speakers it can play on (Sonos can also be
   // grouped). names = how to show them. "This iPad" (radio + AirPlay) is always there.
   // assistant = the Music Assistant integration's entry ID, for Apple Music search and

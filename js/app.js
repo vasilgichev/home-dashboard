@@ -4,11 +4,12 @@
 // Pass on this file's "?v=" (see index.html) so every module updates together.
 const v = new URL(import.meta.url).search;
 const { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } = await import(`./ha.js${v}`);
-const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE, DEMO_MUSIC } = await import(`./demo.js${v}`);
+const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE, DEMO_MUSIC, DEMO_APPLIANCES } = await import(`./demo.js${v}`);
 const M = await import(`./model.js${v}`);
 const { initSheet, openSheet, closeSheet, updateSheet, openPanel } = await import(`./sheet.js${v}`);
 const { WALLPAPERS, wallpaperCss, isLightWallpaper } = await import(`./wallpaper.js${v}`);
 const { initMusic, musicTile, musicEnabled, musicStateChanged } = await import(`./music.js${v}`);
+const { initAppliances, appliancesTile, appliancesEnabled, appliancesStateChanged } = await import(`./appliances.js${v}`);
 
 const config = {
   title: 'My Home',
@@ -24,6 +25,7 @@ const config = {
   homeShows: 'auto',
   garage: null,
   music: null,
+  appliances: [],
   favorites: [],
   primaryThermostat: null,
   thermostatGroups: [],
@@ -938,7 +940,7 @@ function primaryThermostat() {
 function homeTiles() {
   if (config.homeShows === 'heating') {
     const heating = categoryTiles('climate').filter((el) => el.matches('.thermo, .th-stack'));
-    if (heating.length) return [...heating, ...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : [])];
+    if (heating.length) return [...heating, ...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : [])];
   }
   const out = [];
   const thermo = primaryThermostat();
@@ -1195,6 +1197,7 @@ function onStateChanged(event) {
   updateSheet(id);
   groupsWith(id).forEach(refreshGroup);
   musicStateChanged(id);
+  appliancesStateChanged(id);
   queueRefresh();
 }
 
@@ -1529,6 +1532,7 @@ async function start() {
   $('#settings-btn').addEventListener('click', openSettings);
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
+  initAppliances({ config, state });
   $('#rooms-btn').addEventListener('click', openRooms);
   const pager = $('#pager');
   pager.addEventListener('scroll', () => {
@@ -1555,6 +1559,7 @@ async function start() {
       config.thermostatGroups = DEMO_GROUPS;
       config.garage = DEMO_GARAGE;
       config.music = DEMO_MUSIC;
+      config.appliances = DEMO_APPLIANCES;
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);

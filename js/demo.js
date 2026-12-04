@@ -103,6 +103,16 @@ const ENTITIES = [
 
   e('weather.home', 'partlycloudy', { friendly_name: 'Home', temperature: 18, temperature_unit: '°C', humidity: 62 }, null),
 
+  // Appliances
+  e('sensor.dishwasher_state', 'BSH.Common.EnumType.OperationState.Run', { friendly_name: 'Dishwasher Operation state' }, null),
+  e('sensor.dishwasher_finish', new Date(Date.now() + 47 * 60000).toISOString(), { friendly_name: 'Dishwasher finish', device_class: 'timestamp' }, null),
+  e('sensor.dishwasher_progress', '62', { friendly_name: 'Dishwasher progress', unit_of_measurement: '%' }, null),
+  e('sensor.lg_washer_status', 'spinning', { friendly_name: 'Washer status' }, null),
+  e('sensor.lg_washer_remaining', '12', { friendly_name: 'Washer remaining', unit_of_measurement: 'min', device_class: 'duration' }, null),
+  e('sensor.lg_washer_total', '95', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
+  e('sensor.miele_washer', 'programme_ended', { friendly_name: 'Miele Washer' }, null),
+  e('sensor.miele_dryer', 'off', { friendly_name: 'Miele Dryer' }, null),
+
   // Scenes
   e('scene.good_morning', '2026-01-01T07:00:00', { friendly_name: 'Good Morning', icon: 'mdi:weather-sunset-up' }, null),
   e('scene.arrive_home', '2026-01-01T07:00:00', { friendly_name: 'Arrive Home', icon: 'mdi:home-import-outline' }, null),
@@ -125,6 +135,13 @@ export const DEMO_MUSIC = {
   names: { 'media_player.living_room_speaker': 'Living Room' },
   models: { 'media_player.living_room_speaker': 'arc-surround', 'media_player.kitchen_speaker': 'one', 'media_player.bedroom_speaker': 'homepod-mini' },
 };
+
+export const DEMO_APPLIANCES = [
+  { name: 'Dishwasher', kind: 'dishwasher', status: 'sensor.dishwasher_state', finish: 'sensor.dishwasher_finish', progress: 'sensor.dishwasher_progress' },
+  { name: 'LG Washer', kind: 'washer', status: 'sensor.lg_washer_status', remaining: 'sensor.lg_washer_remaining', total: 'sensor.lg_washer_total' },
+  { name: 'Miele Washer', kind: 'washer', status: 'sensor.miele_washer' },
+  { name: 'Miele Dryer', kind: 'dryer', status: 'sensor.miele_dryer' },
+];
 
 // One second of silence, so the demo's "radio" can really play.
 const SILENCE = `data:audio/wav;base64,${btoa(String.fromCharCode(...[82, 73, 70, 70, 36, 0, 1, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 0, 0, 1, 0]) + String.fromCharCode(128).repeat(65536))}`;
