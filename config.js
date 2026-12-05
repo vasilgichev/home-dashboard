@@ -195,6 +195,7 @@ window.DASHBOARD_CONFIG = {
     'media_player.vikis_tv',
     'media_player.living_room',
     'media_player.vasils_macbook_pro',
+    'light.coffee_system_light', // the coffee machine's cup light: only works while it's on
   ],
   hiddenAreas: [],
 
