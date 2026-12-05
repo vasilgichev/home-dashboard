@@ -111,7 +111,10 @@ const ENTITIES = [
   e('sensor.lg_washer_remaining', '12', { friendly_name: 'Washer remaining', unit_of_measurement: 'min', device_class: 'duration' }, null),
   e('sensor.lg_washer_total', '95', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
   e('sensor.miele_washer', 'programme_ended', { friendly_name: 'Miele Washer' }, null),
-  e('sensor.miele_dryer', 'off', { friendly_name: 'Miele Dryer' }, null),
+  e('sensor.miele_dryer', 'in_use', { friendly_name: 'Miele Dryer' }, null),
+  e('sensor.miele_dryer_phase', 'drying', { friendly_name: 'Miele Dryer phase' }, null),
+  e('sensor.miele_dryer_remaining', '85', { friendly_name: 'Miele Dryer remaining', unit_of_measurement: 'min' }, null),
+  e('sensor.miele_dryer_elapsed', '35', { friendly_name: 'Miele Dryer elapsed', unit_of_measurement: 'min' }, null),
 
   // Scenes
   e('scene.good_morning', '2026-01-01T07:00:00', { friendly_name: 'Good Morning', icon: 'mdi:weather-sunset-up' }, null),
@@ -140,7 +143,7 @@ export const DEMO_APPLIANCES = [
   { name: 'Dishwasher', kind: 'dishwasher', status: 'sensor.dishwasher_state', finish: 'sensor.dishwasher_finish', progress: 'sensor.dishwasher_progress' },
   { name: 'LG Washer', kind: 'washer', status: 'sensor.lg_washer_status', remaining: 'sensor.lg_washer_remaining', total: 'sensor.lg_washer_total' },
   { name: 'Miele Washer', kind: 'washer', status: 'sensor.miele_washer' },
-  { name: 'Miele Dryer', kind: 'dryer', status: 'sensor.miele_dryer' },
+  { name: 'Miele Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
 ];
 
 // One second of silence, so the demo's "radio" can really play.

@@ -12,11 +12,11 @@ const KIND_ICON = {
 
 // What each integration's status words mean.
 const OFF = ['off', 'power_off', 'inactive', 'sleep', 'unavailable', 'unknown', 'not_connected'];
-const IDLE = ['ready', 'initial', 'on', 'standby', 'idle', 'cancel', 'aborting'];
+const IDLE = ['ready', 'initial', 'on', 'standby', 'idle', 'cancel', 'aborting', 'programmed'];
 const PAUSED = ['pause', 'paused'];
 const DONE = ['finished', 'end', 'programme_ended', 'program_ended', 'complete', 'completed', 'rinse_hold'];
-const ERROR = ['error', 'failure', 'actionrequired', 'action_required', 'service'];
-const WAITING = ['delayedstart', 'delayed_start', 'reservation', 'waiting_to_start', 'programmed'];
+const ERROR = ['error', 'failure', 'actionrequired', 'action_required', 'service', 'program_interrupted'];
+const WAITING = ['delayedstart', 'delayed_start', 'reservation', 'waiting_to_start'];
 
 // Home Connect can report "BSH.Common.EnumType.OperationState.Run": keep the last word.
 const word = (raw) => String(raw || '').split('.').pop().toLowerCase().replace(/\s+/g, '_');
@@ -37,20 +37,26 @@ const pretty = (s) => {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 };
 
+/** A duration sensor in minutes (it may report min, h or s, or "1:25:00"). */
+function minutesOf(e) {
+  if (!e) return null;
+  const n = parseFloat(e.state);
+  if (/^\d+:\d\d/.test(e.state)) {
+    const [h, m] = e.state.split(':').map(Number);
+    return h * 60 + m;
+  }
+  if (!Number.isFinite(n)) return null;
+  const unit = (e.attributes.unit_of_measurement || 'min').toLowerCase();
+  if (unit.startsWith('h')) return Math.round(n * 60);
+  if (unit === 's') return Math.round(n / 60);
+  return Math.round(n);
+}
+
 /** Minutes left: from a duration sensor (min/h/s) or a finish-time sensor. */
 function minutesLeft(a) {
   if (a.remaining) {
-    const e = ctx.state(a.remaining);
-    const n = e && parseFloat(e.state);
-    if (Number.isFinite(n)) {
-      const unit = (e.attributes.unit_of_measurement || 'min').toLowerCase();
-      if (unit.startsWith('h')) return Math.round(n * 60);
-      if (unit === 's') return Math.round(n / 60);
-      return Math.round(n);
-    }
-    // "1:25:00" style
-    const m = e && /^(\d+):(\d\d)(?::\d\d)?$/.exec(e.state);
-    if (m) return Number(m[1]) * 60 + Number(m[2]);
+    const m = minutesOf(ctx.state(a.remaining));
+    if (m != null) return m;
   }
   if (a.finish) {
     const e = ctx.state(a.finish);
@@ -64,6 +70,10 @@ function progressOf(a, left) {
   if (a.progress) {
     const n = parseFloat(ctx.state(a.progress)?.state);
     if (Number.isFinite(n)) return Math.min(100, Math.max(0, n));
+  }
+  if (a.elapsed && left != null) {
+    const done = minutesOf(ctx.state(a.elapsed));
+    if (done != null && done + left > 0) return Math.min(100, Math.max(0, (done / (done + left)) * 100));
   }
   if (a.total && left != null) {
     const e = ctx.state(a.total);
@@ -93,7 +103,7 @@ function describe(a) {
       text = at ? `Done at ${fmtClock(at)}` : 'Done';
       break;
     }
-    case 'error': text = word(raw).includes('action') ? 'Needs attention' : 'Problem'; break;
+    case 'error': text = word(raw).includes('action') ? 'Needs attention' : word(raw).includes('interrupt') ? 'Interrupted' : 'Problem'; break;
     case 'waiting': text = left != null ? `Starts later · ends in ${fmtLeft(left)}` : 'Starts later'; break;
     case 'paused': text = left != null ? `Paused · ${fmtLeft(left)} left` : 'Paused'; break;
     default: {
@@ -156,7 +166,7 @@ function paintTile(el) {
 /** Called for every state change: repaint if it is one of ours. */
 export function appliancesStateChanged(id) {
   if (!ctx || !tiles.size) return;
-  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.phase].includes(id));
+  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase].includes(id));
   if (ours) tiles.forEach(paintTile);
 }
 

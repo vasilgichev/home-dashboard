@@ -50,7 +50,8 @@ window.DASHBOARD_CONFIG = {
   // Appliances tile on the home face: one row per machine with what it's doing and the time
   // left. kind = dishwasher, washer or dryer (for the icon). status = its state sensor;
   // remaining = time-left sensor, or finish = finish-time sensor; progress = % sensor;
-  // total = whole-programme time sensor (used for the bar if there is no %).
+  // total = whole-programme time sensor, or elapsed = time-so-far sensor (for the bar if
+  // there is no %). phase = what step it is on (rinse, spin…), shown instead of "Running".
   appliances: [
     {
       name: 'Dishwasher',
@@ -65,6 +66,22 @@ window.DASHBOARD_CONFIG = {
       status: 'sensor.washer_current_status',
       remaining: 'sensor.washer_remaining_time',
       total: 'sensor.washer_total_time',
+    },
+    {
+      name: 'Miele Washer',
+      kind: 'washer',
+      status: 'sensor.washing_machine',
+      phase: 'sensor.washing_machine_programme_phase',
+      remaining: 'sensor.washing_machine_remaining_time',
+      elapsed: 'sensor.washing_machine_elapsed_time',
+    },
+    {
+      name: 'Miele Dryer',
+      kind: 'dryer',
+      status: 'sensor.tumble_dryer',
+      phase: 'sensor.tumble_dryer_programme_phase',
+      remaining: 'sensor.tumble_dryer_remaining_time',
+      elapsed: 'sensor.tumble_dryer_elapsed_time',
     },
   ],
 
