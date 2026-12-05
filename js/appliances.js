@@ -154,7 +154,8 @@ export function appliancesTile() {
   el.innerHTML = '<div class="ap-rings"></div>';
   const wrap = el.querySelector('.ap-rings');
   list.forEach((a) => {
-    const c = document.createElement('div');
+    // A machine with a power switch: its ring is a button that turns it on and off.
+    const c = document.createElement(a.power ? 'button' : 'div');
     c.className = 'ap-cell';
     c.dataset.status = a.status;
     c.dataset.kind = a.kind || '';
@@ -163,6 +164,11 @@ export function appliancesTile() {
         <i class="mdi ${iconOf(a)}"></i></div>
       <div class="ap-label"></div><div class="ap-state"></div>`;
     c.querySelector('.ap-label').textContent = a.short || a.name;
+    if (a.power) {
+      c.querySelector('.ap-ring').insertAdjacentHTML('beforeend', '<span class="ap-badge"><i class="mdi mdi-power"></i></span>');
+      c.setAttribute('aria-label', `Turn ${a.name} on or off`);
+      c.addEventListener('click', (ev) => { ev.stopPropagation(); pressPower(a, c); });
+    }
     wrap.appendChild(c);
   });
   ctx.bindPress(el, { onTap: openDetails, onLong: openDetails });
@@ -229,12 +235,13 @@ function paint(el) {
     if (!a) return;
     const d = describe(a);
     const left = d.phase === 'running' ? minutesLeft(a) : null;
-    c.className = `ap-cell ${d.phase}${d.phase === 'running' && d.prog == null ? ' spin' : ''}`;
+    const powered = a.power ? ctx.state(a.power)?.state === 'on' : null;
+    c.className = `ap-cell ${d.phase}${d.phase === 'running' && d.prog == null ? ' spin' : ''}${powered ? ' powered' : ''}${c.classList.contains('busy') ? ' busy' : ''}`;
     const fill = ['done', 'error', 'attention'].includes(d.phase) ? 100 : d.prog != null ? d.prog : d.phase === 'running' ? 25 : 0;
     const arc = c.querySelector('.ap-arc');
     arc.style.strokeDasharray = `${RING}`;
     arc.style.strokeDashoffset = `${RING * (1 - fill / 100)}`;
-    c.querySelector('.ap-state').textContent = shortText(d, left);
+    c.querySelector('.ap-state').textContent = powered != null && ['off', 'idle'].includes(d.phase) ? (powered ? 'On' : 'Off') : shortText(d, left);
     c.title = `${a.name}: ${d.text}`;
     if (['running', 'paused', 'done', 'error', 'attention'].includes(d.phase)) busy += 1;
   });

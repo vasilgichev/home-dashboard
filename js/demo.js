@@ -250,13 +250,14 @@ export class DemoConnection extends EventTarget {
       case 'light.turn_off': return this.set(id, 'off');
       case 'switch.turn_on': {
         this.set(id, 'on');
-        setTimeout(() => this.set(id, 'off'), 1000);
+        if (id === 'switch.garage_relay') setTimeout(() => this.set(id, 'off'), 1000); // a pulse
         if (id === 'switch.garage_relay') {
           const open = this.states.get('binary_sensor.garage_contact').state === 'on';
           setTimeout(() => this.set('binary_sensor.garage_contact', open ? 'off' : 'on'), open ? 3500 : 800);
         }
         return undefined;
       }
+      case 'switch.turn_off': return this.set(id, 'off');
       case 'switch.toggle':
       case 'input_boolean.toggle': return this.set(id, on ? 'off' : 'on');
       case 'fan.toggle': return this.set(id, on ? 'off' : 'on', { percentage: on ? 0 : a.percentage || 50 });

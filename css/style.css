@@ -1164,6 +1164,16 @@ button {
 .ap-label { margin-top: calc(var(--cell) * 0.05); max-width: 100%; font-size: clamp(11px, calc(var(--cell) * 0.08), 14px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ap-state { font-size: clamp(11px, calc(var(--cell) * 0.075), 13px); color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ap-cell.off, .ap-cell.idle { opacity: 0.45; }
+/* A ring that is also a power button (the coffee machine). */
+button.ap-cell { padding: 0; background: none; border: 0; color: inherit; font: inherit; }
+button.ap-cell:active .ap-ring { transform: scale(0.92); }
+button.ap-cell.off, button.ap-cell.idle { opacity: 0.75; }
+button.ap-cell.busy { opacity: 0.4; }
+.ap-badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 42%; height: 42%; border-radius: 50%; background: rgba(60, 60, 64, 0.95); color: #fff; font-size: calc(var(--cell) * 0.08); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.ap-cell.powered .ap-badge { background: #fff; color: #1c1c1e; }
+.ap-cell.powered:is(.idle, .off) .ap-arc { stroke: #fff; stroke-dashoffset: 0 !important; }
+.ap-cell.powered { opacity: 1; }
+.ap-cell.powered .ap-state { color: #fff; font-weight: 600; }
 .ap-cell.running .ap-arc, .ap-cell.paused .ap-arc, .ap-cell.waiting .ap-arc { stroke: #64D2FF; }
 .ap-cell.running .ap-state, .ap-cell.paused .ap-state { color: #fff; font-weight: 600; }
 .ap-cell.spin svg { animation: ap-spin 1.6s linear infinite; }
