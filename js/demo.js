@@ -107,9 +107,9 @@ const ENTITIES = [
   e('sensor.dishwasher_state', 'BSH.Common.EnumType.OperationState.Run', { friendly_name: 'Dishwasher Operation state' }, null),
   e('sensor.dishwasher_finish', new Date(Date.now() + 47 * 60000).toISOString(), { friendly_name: 'Dishwasher finish', device_class: 'timestamp' }, null),
   e('sensor.dishwasher_progress', '62', { friendly_name: 'Dishwasher progress', unit_of_measurement: '%' }, null),
-  e('sensor.lg_washer_status', 'spinning', { friendly_name: 'Washer status' }, null),
-  e('sensor.lg_washer_remaining', '12', { friendly_name: 'Washer remaining', unit_of_measurement: 'min', device_class: 'duration' }, null),
-  e('sensor.lg_washer_total', '95', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
+  e('sensor.lg_washer_status', 'running', { friendly_name: 'Washer status' }, null),
+  e('sensor.lg_washer_remaining', new Date(Date.now() + 108 * 60000).toISOString(), { friendly_name: 'Washer remaining', device_class: 'timestamp' }, null), // LG gives the end time
+  e('sensor.lg_washer_total', '228', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
   e('sensor.coffee', 'on', { friendly_name: 'Coffee' }, null),
   e('switch.coffee_power', 'off', { friendly_name: 'Coffee power' }, null),
   e('binary_sensor.coffee_notice', 'on', { friendly_name: 'Coffee notice' }, null),

@@ -41,6 +41,11 @@ const pretty = (s) => {
 /** A duration sensor in minutes (it may report min, h or s, or "1:25:00"). */
 function minutesOf(e) {
   if (!e) return null;
+  // Some (LG ThinQ) give the moment it ends instead: "2026-12-05T14:47:04+00:00".
+  if (e.attributes.device_class === 'timestamp' || /^\d{4}-\d\d-\d\dT/.test(e.state)) {
+    const t = Date.parse(e.state);
+    return Number.isFinite(t) ? Math.max(0, Math.round((t - Date.now()) / 60000)) : null;
+  }
   const n = parseFloat(e.state);
   if (/^\d+:\d\d/.test(e.state)) {
     const [h, m] = e.state.split(':').map(Number);
