@@ -142,11 +142,11 @@ export const DEMO_MUSIC = {
 };
 
 export const DEMO_APPLIANCES = [
-  { name: 'Dishwasher', kind: 'dishwasher', status: 'sensor.dishwasher_state', finish: 'sensor.dishwasher_finish', progress: 'sensor.dishwasher_progress' },
-  { name: 'LG Washer', kind: 'washer', status: 'sensor.lg_washer_status', remaining: 'sensor.lg_washer_remaining', total: 'sensor.lg_washer_total' },
-  { name: 'Miele Washer', kind: 'washer', status: 'sensor.miele_washer' },
-  { name: 'Coffee Machine', kind: 'coffee', status: 'sensor.coffee', notice: 'binary_sensor.coffee_notice' },
-  { name: 'Miele Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
+  { name: 'Dishwasher', short: 'Dishes', kind: 'dishwasher', status: 'sensor.dishwasher_state', finish: 'sensor.dishwasher_finish', progress: 'sensor.dishwasher_progress' },
+  { name: 'LG Washer', short: 'LG', kind: 'washer', status: 'sensor.lg_washer_status', remaining: 'sensor.lg_washer_remaining', total: 'sensor.lg_washer_total' },
+  { name: 'Miele Washer', short: 'Miele', kind: 'washer', status: 'sensor.miele_washer' },
+  { name: 'Coffee Machine', short: 'Coffee', kind: 'coffee', status: 'sensor.coffee', notice: 'binary_sensor.coffee_notice' },
+  { name: 'Miele Dryer', short: 'Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
 ];
 
 // One second of silence, so the demo's "radio" can really play.

@@ -56,6 +56,7 @@ window.DASHBOARD_CONFIG = {
   appliances: [
     {
       name: 'Dishwasher',
+      short: 'Dishes', // under its ring on the tile
       kind: 'dishwasher',
       status: 'sensor.bistritsa_dishwasher_operation_state',
       finish: 'sensor.bistritsa_dishwasher_programme_finish_time',
@@ -63,6 +64,7 @@ window.DASHBOARD_CONFIG = {
     },
     {
       name: 'LG Washer',
+      short: 'LG',
       kind: 'washer',
       status: 'sensor.washer_current_status',
       remaining: 'sensor.washer_remaining_time',
@@ -70,6 +72,7 @@ window.DASHBOARD_CONFIG = {
     },
     {
       name: 'Miele Washer',
+      short: 'Miele',
       kind: 'washer',
       status: 'sensor.washing_machine',
       phase: 'sensor.washing_machine_programme_phase',
@@ -80,6 +83,7 @@ window.DASHBOARD_CONFIG = {
     },
     {
       name: 'Miele Dryer',
+      short: 'Dryer',
       kind: 'dryer',
       status: 'sensor.tumble_dryer',
       phase: 'sensor.tumble_dryer_programme_phase',
@@ -90,6 +94,7 @@ window.DASHBOARD_CONFIG = {
     },
     {
       name: 'Coffee Machine',
+      short: 'Coffee',
       kind: 'coffee',
       status: 'sensor.coffee_system',
       phase: 'sensor.coffee_system_programme_phase',

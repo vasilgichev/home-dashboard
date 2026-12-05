@@ -1532,7 +1532,7 @@ async function start() {
   $('#settings-btn').addEventListener('click', openSettings);
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
-  initAppliances({ config, state });
+  initAppliances({ config, state, openPanel, bindPress });
   $('#rooms-btn').addEventListener('click', openRooms);
   const pager = $('#pager');
   pager.addEventListener('scroll', () => {

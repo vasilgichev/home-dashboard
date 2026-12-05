@@ -129,44 +129,99 @@ export function appliancesEnabled() {
   return !!ctx && (ctx.config.appliances || []).some((a) => ctx.state(a.status));
 }
 
+const iconOf = (a) => a.icon || KIND_ICON[a.kind] || 'mdi-washing-machine';
+const RING = 2 * Math.PI * 21;
+
+/** Two or three words for under the ring. */
+function shortText(d, left) {
+  switch (d.phase) {
+    case 'running': return left != null ? (left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} h` : `${left} min`) : 'On';
+    case 'paused': return 'Paused';
+    case 'waiting': return 'Later';
+    case 'done': return 'Done';
+    case 'error': return 'Fault';
+    case 'attention': return 'Check';
+    case 'idle': return 'Ready';
+    default: return 'Off';
+  }
+}
+
+/** The tile: one ring per machine, filling up as the programme runs. Tap for details. */
 export function appliancesTile() {
   const list = ctx.config.appliances.filter((a) => ctx.state(a.status));
   const el = document.createElement('div');
-  el.className = `tile glass appl-tile wide${list.length > 2 ? ' tall' : ''}`;
-  el.innerHTML = '<div class="ap-rows"></div>';
-  const rows = el.querySelector('.ap-rows');
+  el.className = 'tile glass appl-tile wide';
+  el.innerHTML = '<div class="ap-rings"></div>';
+  const wrap = el.querySelector('.ap-rings');
   list.forEach((a) => {
-    const r = document.createElement('div');
-    r.className = 'ap-row';
-    r.innerHTML = `<div class="ap-icon"><i class="mdi ${a.icon || KIND_ICON[a.kind] || 'mdi-washing-machine'}"></i></div>
-      <div class="ap-text"><div class="ap-name"></div><div class="ap-sub"></div><div class="ap-bar"><span></span></div></div>
-      <div class="ap-end"></div>`;
-    r.querySelector('.ap-name').textContent = a.name;
-    r.dataset.status = a.status;
-    r.dataset.kind = a.kind || '';
-    rows.appendChild(r);
+    const c = document.createElement('div');
+    c.className = 'ap-cell';
+    c.dataset.status = a.status;
+    c.dataset.kind = a.kind || '';
+    c.innerHTML = `<div class="ap-ring"><svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="ap-track" cx="24" cy="24" r="21"/><circle class="ap-arc" cx="24" cy="24" r="21"/></svg>
+        <i class="mdi ${iconOf(a)}"></i></div>
+      <div class="ap-label"></div><div class="ap-state"></div>`;
+    c.querySelector('.ap-label').textContent = a.short || a.name;
+    wrap.appendChild(c);
   });
+  ctx.bindPress(el, { onTap: openDetails, onLong: openDetails });
   tiles.add(el);
-  paintTile(el);
+  paint(el);
   return el;
 }
 
-function paintTile(el) {
+/** The panel: a row per machine with the full story. */
+function openDetails() {
+  ctx.openPanel('Appliances', (body) => {
+    const rows = document.createElement('div');
+    rows.className = 'ap-rows';
+    ctx.config.appliances.filter((a) => ctx.state(a.status)).forEach((a) => {
+      const r = document.createElement('div');
+      r.className = 'ap-row';
+      r.dataset.status = a.status;
+      r.dataset.kind = a.kind || '';
+      r.innerHTML = `<div class="ap-icon"><i class="mdi ${iconOf(a)}"></i></div>
+        <div class="ap-text"><div class="ap-name"></div><div class="ap-sub"></div><div class="ap-bar"><span></span></div></div>
+        <div class="ap-end"></div>`;
+      r.querySelector('.ap-name').textContent = a.name;
+      rows.appendChild(r);
+    });
+    body.appendChild(rows);
+    tiles.add(rows);
+    paint(rows);
+  });
+}
+
+function paint(el) {
   if (!el.isConnected && el.dataset.painted) { tiles.delete(el); return; }
   el.dataset.painted = '1';
-  const list = ctx.config.appliances;
+  const find = (node) => ctx.config.appliances.find((x) => x.status === node.dataset.status);
   let busy = 0;
-  el.querySelectorAll('.ap-row').forEach((r) => {
-    const a = list.find((x) => x.status === r.dataset.status);
+  el.querySelectorAll('.ap-cell').forEach((c) => {
+    const a = find(c);
     if (!a) return;
     const d = describe(a);
-    r.className = `ap-row ${d.phase}`; // data-kind stays
+    const left = d.phase === 'running' ? minutesLeft(a) : null;
+    c.className = `ap-cell ${d.phase}${d.phase === 'running' && d.prog == null ? ' spin' : ''}`;
+    const fill = ['done', 'error', 'attention'].includes(d.phase) ? 100 : d.prog != null ? d.prog : d.phase === 'running' ? 25 : 0;
+    const arc = c.querySelector('.ap-arc');
+    arc.style.strokeDasharray = `${RING}`;
+    arc.style.strokeDashoffset = `${RING * (1 - fill / 100)}`;
+    c.querySelector('.ap-state').textContent = shortText(d, left);
+    c.title = `${a.name}: ${d.text}`;
+    if (['running', 'paused', 'done', 'error', 'attention'].includes(d.phase)) busy += 1;
+  });
+  el.querySelectorAll('.ap-row').forEach((r) => {
+    const a = find(r);
+    if (!a) return;
+    const d = describe(a);
+    r.className = `ap-row ${d.phase}`;
     r.querySelector('.ap-sub').textContent = d.text;
     const bar = r.querySelector('.ap-bar');
     bar.hidden = d.prog == null;
     if (d.prog != null) bar.firstElementChild.style.width = `${d.prog}%`;
     r.querySelector('.ap-end').textContent = d.ends ? fmtClock(d.ends) : '';
-    if (['running', 'paused', 'done', 'error', 'attention'].includes(d.phase)) busy += 1;
   });
   el.classList.toggle('active', busy > 0);
 }
@@ -175,10 +230,10 @@ function paintTile(el) {
 export function appliancesStateChanged(id) {
   if (!ctx || !tiles.size) return;
   const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice].includes(id));
-  if (ours) tiles.forEach(paintTile);
+  if (ours) tiles.forEach(paint);
 }
 
 export function initAppliances(context) {
   ctx = context;
-  setInterval(() => tiles.forEach(paintTile), 30_000); // the minutes count down between updates
+  setInterval(() => tiles.forEach(paint), 30_000); // the minutes count down between updates
 }
