@@ -1163,6 +1163,7 @@ button {
 .ap-ring i { font-size: calc(var(--cell) * 0.16); line-height: 1; }
 .ap-label { margin-top: calc(var(--cell) * 0.05); max-width: 100%; font-size: clamp(11px, calc(var(--cell) * 0.08), 14px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ap-state { font-size: clamp(11px, calc(var(--cell) * 0.075), 13px); color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ap-ends { font-size: clamp(11px, calc(var(--cell) * 0.075), 13px); color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; min-height: 1.25em; }
 .ap-cell.off, .ap-cell.idle { opacity: 0.45; }
 /* A ring that is also a power button (the coffee machine). */
 button.ap-cell { padding: 0; background: none; border: 0; color: inherit; font: inherit; }

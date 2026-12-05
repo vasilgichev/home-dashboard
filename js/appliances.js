@@ -162,7 +162,7 @@ export function appliancesTile() {
     c.innerHTML = `<div class="ap-ring"><svg viewBox="0 0 48 48" aria-hidden="true">
         <circle class="ap-track" cx="24" cy="24" r="21"/><circle class="ap-arc" cx="24" cy="24" r="21"/></svg>
         <i class="mdi ${iconOf(a)}"></i></div>
-      <div class="ap-label"></div><div class="ap-state"></div>`;
+      <div class="ap-label"></div><div class="ap-state"></div><div class="ap-ends"></div>`;
     c.querySelector('.ap-label').textContent = a.short || a.name;
     if (a.power) {
       c.querySelector('.ap-ring').insertAdjacentHTML('beforeend', '<span class="ap-badge"><i class="mdi mdi-power"></i></span>');
@@ -242,6 +242,7 @@ function paint(el) {
     arc.style.strokeDasharray = `${RING}`;
     arc.style.strokeDashoffset = `${RING * (1 - fill / 100)}`;
     c.querySelector('.ap-state').textContent = powered != null && ['off', 'idle'].includes(d.phase) ? (powered ? 'On' : 'Off') : shortText(d, left);
+    c.querySelector('.ap-ends').textContent = d.ends ? `→ ${fmtClock(d.ends)}` : '';
     c.title = `${a.name}: ${d.text}`;
     if (['running', 'paused', 'done', 'error', 'attention'].includes(d.phase)) busy += 1;
   });
