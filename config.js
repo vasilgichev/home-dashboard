@@ -100,6 +100,8 @@ window.DASHBOARD_CONFIG = {
       phase: 'sensor.coffee_system_programme_phase',
       problem: 'binary_sensor.coffee_system_problem',
       notice: 'binary_sensor.coffee_system_notification_active',
+      power: 'switch.coffee_system_power', // power button in the Appliances panel
+      remote: 'binary_sensor.coffee_system_remote_control',
     },
   ],
 

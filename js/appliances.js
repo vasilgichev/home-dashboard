@@ -185,12 +185,38 @@ function openDetails() {
         <div class="ap-text"><div class="ap-name"></div><div class="ap-sub"></div><div class="ap-bar"><span></span></div></div>
         <div class="ap-end"></div>`;
       r.querySelector('.ap-name').textContent = a.name;
+      if (a.power) {
+        const b = document.createElement('button');
+        b.className = 'ap-power';
+        b.setAttribute('aria-label', `Turn ${a.name} on or off`);
+        b.innerHTML = '<i class="mdi mdi-power"></i>';
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); pressPower(a, b); });
+        r.appendChild(b);
+      }
       rows.appendChild(r);
     });
     body.appendChild(rows);
     tiles.add(rows);
     paint(rows);
   });
+}
+
+/** Power on/off from the panel. Miele only accepts it while the machine allows remote control. */
+async function pressPower(a, b) {
+  const on = ctx.state(a.power)?.state === 'on';
+  if (!on && a.remote && ctx.state(a.remote)?.state === 'off') {
+    ctx.toast(`${a.name} isn't accepting commands: switch on remote control on the machine (or in the Miele app) first`);
+    return;
+  }
+  b.classList.add('busy');
+  try {
+    await ctx.callService('switch', on ? 'turn_off' : 'turn_on', { entity_id: a.power });
+    ctx.toast(`${a.name}: turning ${on ? 'off' : 'on'}…`);
+  } catch (err) {
+    ctx.toast(`${a.name} didn't respond: ${err.message || err}`);
+  } finally {
+    setTimeout(() => b.classList.remove('busy'), 1500);
+  }
 }
 
 function paint(el) {
@@ -222,6 +248,8 @@ function paint(el) {
     bar.hidden = d.prog == null;
     if (d.prog != null) bar.firstElementChild.style.width = `${d.prog}%`;
     r.querySelector('.ap-end').textContent = d.ends ? fmtClock(d.ends) : '';
+    const pw = r.querySelector('.ap-power');
+    if (pw) pw.classList.toggle('on', ctx.state(a.power)?.state === 'on');
   });
   el.classList.toggle('active', busy > 0);
 }
@@ -229,7 +257,7 @@ function paint(el) {
 /** Called for every state change: repaint if it is one of ours. */
 export function appliancesStateChanged(id) {
   if (!ctx || !tiles.size) return;
-  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice].includes(id));
+  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice, a.power, a.remote].includes(id));
   if (ours) tiles.forEach(paint);
 }
 

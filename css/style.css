@@ -1190,5 +1190,11 @@ button {
 .ap-row.error .ap-icon { background: #FF453A; }
 .ap-row.waiting .ap-icon { background: rgba(10, 132, 255, 0.45); }
 .ap-row:not(.off):not(.idle) .ap-sub { color: #fff; }
+.ap-row .ap-power { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; background: rgba(255, 255, 255, 0.16); color: #fff; }
+.ap-row .ap-power.on { background: #fff; color: #1c1c1e; text-shadow: none; }
+.ap-row .ap-power.busy { opacity: 0.5; }
+.ap-row .ap-power:active { transform: scale(0.92); }
+.ap-row.off:has(.ap-power), .ap-row.idle:has(.ap-power) { opacity: 1; }
+.ap-row.off:has(.ap-power) .ap-icon, .ap-row.off:has(.ap-power) .ap-text { opacity: 0.55; }
 @keyframes ap-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ap-cell.spin svg { animation: none; } }
