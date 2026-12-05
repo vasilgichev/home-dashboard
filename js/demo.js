@@ -110,6 +110,8 @@ const ENTITIES = [
   e('sensor.lg_washer_status', 'spinning', { friendly_name: 'Washer status' }, null),
   e('sensor.lg_washer_remaining', '12', { friendly_name: 'Washer remaining', unit_of_measurement: 'min', device_class: 'duration' }, null),
   e('sensor.lg_washer_total', '95', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
+  e('sensor.coffee', 'on', { friendly_name: 'Coffee' }, null),
+  e('binary_sensor.coffee_notice', 'on', { friendly_name: 'Coffee notice' }, null),
   e('sensor.miele_washer', 'programme_ended', { friendly_name: 'Miele Washer' }, null),
   e('sensor.miele_dryer', 'in_use', { friendly_name: 'Miele Dryer' }, null),
   e('sensor.miele_dryer_phase', 'drying', { friendly_name: 'Miele Dryer phase' }, null),
@@ -143,6 +145,7 @@ export const DEMO_APPLIANCES = [
   { name: 'Dishwasher', kind: 'dishwasher', status: 'sensor.dishwasher_state', finish: 'sensor.dishwasher_finish', progress: 'sensor.dishwasher_progress' },
   { name: 'LG Washer', kind: 'washer', status: 'sensor.lg_washer_status', remaining: 'sensor.lg_washer_remaining', total: 'sensor.lg_washer_total' },
   { name: 'Miele Washer', kind: 'washer', status: 'sensor.miele_washer' },
+  { name: 'Coffee Machine', kind: 'coffee', status: 'sensor.coffee', notice: 'binary_sensor.coffee_notice' },
   { name: 'Miele Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
 ];
 

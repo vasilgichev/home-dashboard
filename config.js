@@ -52,6 +52,7 @@ window.DASHBOARD_CONFIG = {
   // remaining = time-left sensor, or finish = finish-time sensor; progress = % sensor;
   // total = whole-programme time sensor, or elapsed = time-so-far sensor (for the bar if
   // there is no %). phase = what step it is on (rinse, spin…), shown instead of "Running".
+  // problem / notice = on/off sensors for a fault, or a message on the machine's display.
   appliances: [
     {
       name: 'Dishwasher',
@@ -74,6 +75,8 @@ window.DASHBOARD_CONFIG = {
       phase: 'sensor.washing_machine_programme_phase',
       remaining: 'sensor.washing_machine_remaining_time',
       elapsed: 'sensor.washing_machine_elapsed_time',
+      problem: 'binary_sensor.washing_machine_problem',
+      notice: 'binary_sensor.washing_machine_notification_active',
     },
     {
       name: 'Miele Dryer',
@@ -82,6 +85,16 @@ window.DASHBOARD_CONFIG = {
       phase: 'sensor.tumble_dryer_programme_phase',
       remaining: 'sensor.tumble_dryer_remaining_time',
       elapsed: 'sensor.tumble_dryer_elapsed_time',
+      problem: 'binary_sensor.tumble_dryer_problem',
+      notice: 'binary_sensor.tumble_dryer_notification_active',
+    },
+    {
+      name: 'Coffee Machine',
+      kind: 'coffee',
+      status: 'sensor.coffee_system',
+      phase: 'sensor.coffee_system_programme_phase',
+      problem: 'binary_sensor.coffee_system_problem',
+      notice: 'binary_sensor.coffee_system_notification_active',
     },
   ],
 

@@ -1174,5 +1174,7 @@ button {
 .ap-row.error .ap-icon { background: #FF453A; }
 .ap-row.error .ap-sub { color: #fff; font-weight: 600; }
 .ap-row.waiting .ap-icon { background: rgba(10, 132, 255, 0.45); }
+.ap-row.attention .ap-icon { background: #FF9F0A; }
+.ap-row.attention .ap-sub { color: #fff; font-weight: 600; }
 @keyframes ap-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ap-row.running .ap-icon i { animation: none; } }

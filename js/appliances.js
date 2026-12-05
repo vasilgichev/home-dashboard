@@ -8,6 +8,7 @@ const KIND_ICON = {
   dishwasher: 'mdi-dishwasher',
   washer: 'mdi-washing-machine',
   dryer: 'mdi-tumble-dryer',
+  coffee: 'mdi-coffee-maker-outline',
 };
 
 // What each integration's status words mean.
@@ -90,7 +91,14 @@ const fmtClock = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-d
 function describe(a) {
   const st = ctx.state(a.status);
   const raw = st ? st.state : 'unavailable';
-  const phase = phaseOf(raw);
+  let phase = phaseOf(raw);
+  if (a.kind === 'coffee' && phase === 'done') phase = 'idle'; // a finished cup isn't news
+  const isOn = (id) => id && ctx.state(id)?.state === 'on';
+  if (isOn(a.problem)) return { phase: 'error', text: 'Problem – check the machine', prog: null, ends: null };
+  // A message on the machine's display (descale, empty the tray, add salt…), when it isn't busy.
+  if (isOn(a.notice) && ['off', 'idle', 'done'].includes(phase)) {
+    return { phase: 'attention', text: 'Needs attention – see its display', prog: null, ends: null };
+  }
   const left = phase === 'running' || phase === 'paused' || phase === 'waiting' ? minutesLeft(a) : null;
   const prog = phase === 'running' || phase === 'paused' ? progressOf(a, left) : null;
   const step = a.phase && ctx.state(a.phase)?.state;
@@ -109,7 +117,7 @@ function describe(a) {
     default: {
       const w = word(raw);
       const what = step && !['unknown', 'unavailable', 'none', ''].includes(String(step).toLowerCase()) ? pretty(word(step))
-        : (['run', 'running', 'in_use'].includes(w) ? 'Running' : pretty(w));
+        : (['run', 'running', 'in_use'].includes(w) ? (a.kind === 'coffee' ? 'Making coffee' : 'Running') : pretty(w));
       text = left != null ? `${what} · ${fmtLeft(left)} left` : what;
     }
   }
@@ -158,7 +166,7 @@ function paintTile(el) {
     bar.hidden = d.prog == null;
     if (d.prog != null) bar.firstElementChild.style.width = `${d.prog}%`;
     r.querySelector('.ap-end').textContent = d.ends ? fmtClock(d.ends) : '';
-    if (['running', 'paused', 'done', 'error'].includes(d.phase)) busy += 1;
+    if (['running', 'paused', 'done', 'error', 'attention'].includes(d.phase)) busy += 1;
   });
   el.classList.toggle('active', busy > 0);
 }
@@ -166,7 +174,7 @@ function paintTile(el) {
 /** Called for every state change: repaint if it is one of ours. */
 export function appliancesStateChanged(id) {
   if (!ctx || !tiles.size) return;
-  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase].includes(id));
+  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice].includes(id));
   if (ours) tiles.forEach(paintTile);
 }
 
