@@ -1342,15 +1342,10 @@ button.ap-cell.busy { opacity: 0.4; }
 }
 .hs-unit.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.85), rgba(255, 120, 10, 0.65)); box-shadow: 0 0 14px rgba(255, 159, 10, 0.3); }
 .hs-unit.dim > .hs-temp, .hs-unit.dim > .hs-ctl > .hs-temp { color: var(--text-3); }
-.hs-unit.dim > .hs-pill, .hs-unit.dim > .hs-ctl > .hs-pill { visibility: hidden; }
 .hs-unit.pending > .hs-temp, .hs-unit.pending > .hs-ctl > .hs-temp { opacity: 0.75; }
 .hs-name { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hs-ctl { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
-.hs-pill { flex: none; display: flex; border-radius: 999px; background: rgba(0, 0, 0, 0.16); }
-.hs-unit:not(.chip):not([data-wide]) > .hs-pill { margin-top: 4px; }
-.hs-btn { flex: none; display: grid; place-items: center; width: 32px; height: 26px; border-radius: 999px; font-size: 16px; color: rgba(255, 255, 255, 0.85); }
-.hs-btn + .hs-btn { border-left: 1px solid rgba(255, 255, 255, 0.15); border-radius: 0 999px 999px 0; }
-.hs-btn:first-child { border-radius: 999px 0 0 999px; }
+.hs-ctl { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; max-width: 150px; }
+.hs-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 24px; color: rgba(255, 255, 255, 0.8); }
 .hs-btn:active { background: rgba(255, 255, 255, 0.3); color: #fff; }
 .hs-btn:disabled { visibility: hidden; }
 .hs-temp { flex: none; font-size: calc(var(--cell) * 0.19); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1360,9 +1355,9 @@ button.ap-cell.busy { opacity: 0.4; }
    and the bathroom as a chip with its own − / +. */
 .hs-unit[data-wide] { gap: 3px; }
 .hs-unit[data-wide] > .hs-name { font-size: 13px; }
-.hs-unit[data-wide] .hs-ctl { gap: 14px; }
+.hs-unit[data-wide] > .hs-ctl { max-width: 190px; }
 .hs-unit[data-wide] > .hs-ctl .hs-temp { font-size: calc(var(--cell) * 0.22); }
-.hs-unit[data-wide] > .hs-ctl .hs-btn { width: 38px; height: 28px; font-size: 18px; }
+.hs-unit[data-wide] > .hs-ctl .hs-btn { width: 36px; height: 36px; font-size: 28px; }
 .hs-bottom { display: flex; gap: 6px; width: 100%; margin-top: 2px; }
 .hs-members { flex: 1; min-width: 0; display: flex; gap: 6px; }
 .hs-member { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3px 2px; border-radius: 10px; background: rgba(0, 0, 0, 0.12); }
@@ -1375,7 +1370,7 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-unit.chip.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.95), rgba(255, 120, 10, 0.8)); }
 .hs-unit.chip .hs-name { font-size: 11px; font-weight: 500; color: var(--text-2); }
 .hs-unit.chip .hs-now { font-size: 14px; font-weight: 600; color: var(--text); min-height: 0; line-height: 1.15; }
-.hs-unit.chip .hs-ctl { gap: 4px; margin-top: 1px; }
+.hs-unit.chip .hs-ctl { justify-content: center; gap: 2px; }
 .hs-unit.chip .hs-temp { font-size: 12px; font-weight: 600; color: var(--text-2); }
-.hs-unit.chip .hs-btn { width: 22px; height: 18px; font-size: 12px; }
+.hs-unit.chip .hs-btn { width: 22px; height: 20px; font-size: 16px; }
 .hs-unit.heating .hs-unit.chip .hs-name, .hs-unit.chip.heating .hs-name, .hs-unit.chip.heating .hs-temp { color: rgba(255, 255, 255, 0.85); }

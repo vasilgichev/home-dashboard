@@ -1010,13 +1010,14 @@ function heatUnit(e, { wide = false, chip = false } = {}) {
   u.dataset.kind = 'heatcell';
   u.dataset.entity = id;
   if (wide) u.dataset.wide = '1';
-  const pill = '<div class="hs-pill"><button class="hs-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-minus"></i></button>'
-    + '<button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-plus"></i></button></div>';
+  // ∨ target ∧ : arrows either side of the temperature, as on the full-size thermostat tiles.
+  const ctl = '<div class="hs-ctl"><button class="hs-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-chevron-down"></i></button>'
+    + '<div class="hs-temp"></div><button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button></div>';
   u.innerHTML = wide
-    ? `<div class="hs-name"></div><div class="hs-ctl"><div class="hs-temp"></div>${pill}</div><div class="hs-bottom"><div class="hs-members"></div></div>`
+    ? `<div class="hs-name"></div>${ctl}<div class="hs-bottom"><div class="hs-members"></div></div>`
     : chip
-      ? `<div class="hs-name"></div><div class="hs-now"></div><div class="hs-ctl"><div class="hs-temp"></div>${pill}</div>`
-      : `<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>${pill}`;
+      ? `<div class="hs-name"></div><div class="hs-now"></div>${ctl}`
+      : `<div class="hs-name"></div>${ctl}<div class="hs-now"></div>`;
   u.querySelectorAll('.hs-btn').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     stepTarget(u, id, Number(b.dataset.dir));
@@ -1061,7 +1062,7 @@ function paintHeatCell(u, e) {
     : u.dataset.wide ? title : shortRoom(title);
   u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
     : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
-  u.querySelectorAll(':scope > .hs-ctl .hs-btn, :scope > .hs-pill .hs-btn').forEach((b) => { b.disabled = down || off; });
+  u.querySelectorAll(':scope > .hs-ctl .hs-btn').forEach((b) => { b.disabled = down || off; });
   if (u.dataset.wide) {
     const readings = group ? groupReadings(e.entity_id)
       : [{ name: 'Now', temp: a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '–', heating }];
@@ -1084,7 +1085,8 @@ function paintHeatReading(c) {
   const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
   c.querySelector('span').textContent = config.sensorLabels[areaId] || areaName(areaId);
-  c.querySelector('b').textContent = temp ? `${oneDecimal(temp.state).replace('-', '−')}°` : hum ? `${Math.round(parseFloat(hum.state))}%` : '–';
+  c.querySelector('b').textContent = [temp ? `${oneDecimal(temp.state).replace('-', '−')}°` : '', hum ? `${Math.round(parseFloat(hum.state))}%` : '']
+    .filter(Boolean).join(' · ') || '–';
 }
 
 function paintHeatHead(sec) {
