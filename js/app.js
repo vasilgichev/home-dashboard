@@ -1019,9 +1019,7 @@ function heatUnit(e, { wide = false, chip = false } = {}) {
     + '<div class="hs-temp"></div><button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-chevron-up"></i></button></div>';
   u.innerHTML = wide
     ? `<div class="hs-name"></div>${ctl}<div class="hs-bottom"><div class="hs-members"></div></div>`
-    : chip
-      ? `<div class="hs-name"></div><div class="hs-now"></div>${ctl}`
-      : `<div class="hs-name"></div>${ctl}<div class="hs-now"></div>`;
+    : `<div class="hs-name"></div>${ctl}<div class="hs-now"></div>`; // chips too: target with arrows, then what it is now
   u.querySelectorAll('.hs-btn').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     stepTarget(u, id, Number(b.dataset.dir));

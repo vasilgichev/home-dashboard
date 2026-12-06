@@ -1549,3 +1549,9 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-bottom > .hs-unit.chip > .hs-batline, .hs-member > .hs-batline { margin: 0 0 1px; }
 .hs-unit[data-wide] > .hs-bottom { margin-top: 0; }
 .hs-bottom > .hs-unit.chip { padding-bottom: 1px; }
+/* Chips (Bath) look like the simple rooms: target big between the arrows, current small under it. */
+.hs-unit.chip .hs-ctl { justify-content: space-between; gap: 0; }
+.hs-unit.chip .hs-temp { font-size: 16px; font-weight: 600; color: var(--text); }
+.hs-unit.chip.heating .hs-temp { color: #fff; }
+.hs-unit.chip .hs-now { font-size: 11px; font-weight: 400; color: var(--text-2); line-height: 1.15; }
+.hs-unit.chip.heating .hs-now { color: rgba(255, 255, 255, 0.85); }
