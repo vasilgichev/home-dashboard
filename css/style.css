@@ -1512,3 +1512,14 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-sun i { font-size: 15px; }
 .hs-batt { margin-left: 10px; padding: 1px 7px; font-size: 12px; }
 .hs-sun ~ small { margin-left: 10px; }
+
+/* Battery % after each thermostat's name */
+.hs-bat { display: inline-flex; align-items: center; font-style: normal; font-size: 0.85em; font-weight: 600; color: var(--text-2); opacity: 0.85; font-variant-numeric: tabular-nums; }
+.hs-bat i { font-size: 1.05em; margin: 0 -1px 0 -2px; }
+.hs-member .hs-bat { font-size: 10px; line-height: 1.1; }
+.hs-member .hs-bat i { display: none; }
+.hs-member span { letter-spacing: -0.01em; }
+.hs-bat.low { color: #FF9F0A; opacity: 1; }
+.hs-bat.empty { color: #FF453A; opacity: 1; }
+.hs-unit.heating .hs-bat.ok { color: rgba(255, 255, 255, 0.8); }
+.hs-unit.heating .hs-bat.low { color: #fff; }

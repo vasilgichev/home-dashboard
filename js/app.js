@@ -1062,8 +1062,14 @@ function paintHeatCell(u, e) {
   u.classList.toggle('dim', down || off);
   u.classList.toggle('pending', u._pending != null);
   const title = thermostatTitle(e);
-  u.querySelector('.hs-name').textContent = u.classList.contains('chip') ? (/bath/i.test(title) ? 'Bath' : shortRoom(title))
+  const nameEl = u.querySelector('.hs-name');
+  nameEl.textContent = u.classList.contains('chip') ? (/bath/i.test(title) ? 'Bath' : shortRoom(title))
     : u.dataset.wide ? title : shortRoom(title);
+  if (!group) {
+    // Room for the battery: "Laundry Room" → "Laundry" on a single cell.
+    if (!u.dataset.wide && !u.classList.contains('chip') && batteryFor(e.entity_id)) nameEl.textContent = nameEl.textContent.replace(/\s+Room$/i, '');
+    addBattery(nameEl, e.entity_id);
+  }
   u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
     : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
   u.querySelectorAll(':scope > .hs-ctl .hs-btn').forEach((b) => { b.disabled = down || off; });
@@ -1073,6 +1079,7 @@ function paintHeatCell(u, e) {
     u.querySelector('.hs-members').replaceChildren(...readings.map((m) => {
       const col = h('div', `hs-member${m.heating ? ' heating' : ''}`, '<span></span><b></b>');
       col.querySelector('span').textContent = m.name;
+      if (m.id) addBattery(col, m.id); // its own line under the reading: the columns are narrow
       col.querySelector('b').textContent = m.temp;
       return col;
     }));
@@ -1129,6 +1136,17 @@ function heatBatteries() {
 const batteryIcon = (pct) => (pct <= 10 ? 'mdi-battery-alert-variant-outline' : pct >= 95 ? 'mdi-battery' : `mdi-battery-${Math.max(10, Math.round(pct / 10) * 10)}`);
 const batteryLevel = (pct) => (pct <= 15 ? 'empty' : pct <= BATTERY_LOW ? 'low' : 'ok');
 
+/** "87%" after a thermostat's name, orange or red when it's getting low. */
+function addBattery(el, id) {
+  const b = batteryFor(id);
+  if (!b) return;
+  const pct = Math.round(parseFloat(b.state));
+  const span = h('em', `hs-bat ${batteryLevel(pct)}`, `<i class="mdi ${batteryIcon(pct)}"></i>${pct}%`);
+  span.title = `Battery ${pct}%`;
+  if (el.classList.contains('hs-member')) el.append(span);
+  else el.append('\u2009', span);
+}
+
 /** Header: the emptiest thermostat battery; each room cell: a warning when its battery is low. */
 function paintHeatBatteries(sec) {
   const list = heatBatteries();
@@ -1140,18 +1158,10 @@ function paintHeatBatteries(sec) {
     btn.innerHTML = `<i class="mdi ${batteryIcon(low.pct)}"></i>${low.pct}%`;
     btn.title = `Lowest thermostat battery: ${low.name} ${low.pct}%`;
   }
-  const byId = new Map(list.map((x) => [x.id, x]));
-  sec.querySelectorAll('.hs-unit').forEach((u) => {
-    const id = u.dataset.entity;
-    const mine = (isGroup(id) ? groupConfig(id).entities : [id]).map((m) => byId.get(m)).filter(Boolean).sort((a, b) => a.pct - b.pct)[0];
-    const show = mine && mine.pct <= BATTERY_LOW;
-    let badge = u.querySelector(':scope > .hs-lowbatt');
-    if (!show) { badge?.remove(); return; }
-    if (!badge) { badge = h('span', 'hs-lowbatt'); u.appendChild(badge); }
-    badge.className = `hs-lowbatt ${batteryLevel(mine.pct)}`;
-    badge.innerHTML = `<i class="mdi ${batteryIcon(mine.pct)}"></i>${mine.pct}%`;
-    badge.title = `${mine.name}: battery ${mine.pct}%`;
-  });
+  // The % next to each name: repaint the cells when a reading has changed.
+  const key = list.map((x) => `${x.id}=${x.pct}`).join();
+  if (sec.dataset.batt !== undefined && sec.dataset.batt !== key) sec.querySelectorAll('.hs-unit').forEach((u) => paint(u));
+  sec.dataset.batt = key;
 }
 
 /** All thermostat batteries, emptiest first. */
@@ -1164,7 +1174,7 @@ function openBatteries() {
       wrap.appendChild(r);
     });
     const note = h('div', 'batt-note');
-    note.textContent = `Rooms show a warning when a battery is at ${BATTERY_LOW}% or less.`;
+    note.textContent = `Shown in orange at ${BATTERY_LOW}% or less, red at 15% or less.`;
     wrap.appendChild(note);
     body.appendChild(wrap);
   });
