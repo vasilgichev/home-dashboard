@@ -1374,3 +1374,16 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-unit.chip .hs-temp { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .hs-unit.chip .hs-btn { width: 22px; height: 20px; font-size: 16px; }
 .hs-unit.heating .hs-unit.chip .hs-name, .hs-unit.chip.heating .hs-name, .hs-unit.chip.heating .hs-temp { color: rgba(255, 255, 255, 0.85); }
+
+/* Internet speed (Speedtest.net) in the Network panel. */
+.net-speed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.net-speed[hidden], .net-speed-note[hidden] { display: none; }
+.net-speed > div { display: flex; flex-direction: column; align-items: center; padding: 12px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); }
+.net-speed i { font-size: 20px; color: #64D2FF; }
+.net-speed [data-s="upload"] i { color: #BF5AF2; }
+.net-speed [data-s="ping"] i { color: var(--text-2); }
+.net-speed b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.net-speed span { font-size: 12px; color: var(--text-2); }
+.net-speed-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: -6px; padding: 0 4px; font-size: 13px; color: var(--text-3); }
+.net-test { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 13px; font-weight: 600; }
+.net-test:disabled { opacity: 0.5; }
