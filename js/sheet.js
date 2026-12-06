@@ -440,7 +440,7 @@ function mediaControls(body, e) {
   return paint;
 }
 
-/** A camera, opened: live video — WebRTC through Home Assistant's go2rtc, else HLS — and
+/** A camera, opened: live video (WebRTC through Home Assistant's go2rtc), and
  * until it plays, or if it can't, a still picture refreshed every 2 seconds. */
 function cameraControls(body, e, sheetParts) {
   sheetParts.sheet.classList.add('wide');
@@ -544,36 +544,21 @@ function cameraControls(body, e, sheetParts) {
     waitFor(8000, () => fallback('webrtc gave no picture in 8 s'));
   };
 
-  // 2. HLS (Safari plays it itself); slower to start.
-  const hls = async () => {
-    if (!video.canPlayType('application/vnd.apple.mpegurl')) throw new Error('no HLS here');
-    way = 'hls';
-    const r = await ctx.stream(e.entity_id);
-    if (closed) return;
-    if (!r?.url) throw new Error('no stream address');
-    video.srcObject = null;
-    video.src = ctx.url(r.url);
-    video.play().catch(() => {});
-    waitFor(20000, () => fallback('hls gave no picture in 20 s'));
-  };
+  // (No HLS: Home Assistant's HLS converter trips over some cameras' timestamps and marks
+  // the camera unavailable each time it restarts.)
 
-  // 3. Snapshots every 2 s.
+  // 2. Snapshots every 2 s.
   const fallback = (why) => {
     if (closed) return;
     ctx.report?.(`camera ${e.entity_id}: ${why}`);
     clearTimeout(watchdog);
     wrap.classList.remove('playing');
-    if (way === 'webrtc') {
-      endRtc();
-      video.srcObject = null;
-      hls().catch((err) => fallback(err.message || String(err)));
-    } else {
-      way = 'stills';
-      stills();
-      badge.title = why;
-    }
+    endRtc();
+    video.srcObject = null;
+    way = 'stills';
+    stills();
+    badge.title = why;
   };
-  video.addEventListener('error', () => { if (way === 'hls') fallback(`video error ${video.error?.code || ''}`); });
   video.addEventListener('playing', () => {
     ctx.report?.(`camera ${e.entity_id}: live (${way})`);
     // How smooth it is, for the log: frames, freezes and lost packets after 20 s.

@@ -228,7 +228,9 @@ function scenes(areaId) {
 function cameras(areaId) {
   if (!config.showCameras) return [];
   return allVisible()
-    .filter((e) => M.domainOf(e.entity_id) === 'camera' && e.state !== 'unavailable')
+    // Unavailable ones too (shown dimmed): a camera can drop out for a few seconds, and the
+    // Cameras page is only built once.
+    .filter((e) => M.domainOf(e.entity_id) === 'camera')
     .filter((e) => !areaId || areaOfEntity(e.entity_id) === areaId)
     .sort(byName);
 }
@@ -735,9 +737,11 @@ function cameraTile(e, cls = '') {
   // no camera is open full size; on coming back into view, a fresh one straight away.
   const refresh = () => {
     const s = state(e.entity_id);
+    el.classList.toggle('down', !s || s.state === 'unavailable');
     if (!s || document.hidden || document.querySelector('.camera-wrap') || Date.now() - last < 10_000) return;
     const r = el.getBoundingClientRect();
     if (!r.width || r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) return;
+    if (s.state === 'unavailable' || !s.attributes.entity_picture) return; // keep the last picture
     last = Date.now();
     img.src = cameraUrl(s);
   };
@@ -1901,7 +1905,7 @@ async function start() {
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   if (settings.idleSeconds != null) config.idleSeconds = settings.idleSeconds;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ stream: (id) => store.conn.cameraStream?.(id) ?? Promise.reject(new Error('no stream')), webrtc: (id, sdp, cb) => store.conn?.cameraWebRtc?.(id, sdp, cb) ?? Promise.reject(new Error('no WebRTC')), webrtcCandidate: (id, sid, c) => store.conn.cameraWebRtcCandidate(id, sid, c), report: (m) => report(m), state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) && groupConfig(id).entities.length > 1 ? groupReadings(id) : null), url, cameraUrl });
+  initSheet({ webrtc: (id, sdp, cb) => store.conn?.cameraWebRtc?.(id, sdp, cb) ?? Promise.reject(new Error('no WebRTC')), webrtcCandidate: (id, sid, c) => store.conn.cameraWebRtcCandidate(id, sid, c), report: (m) => report(m), state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) && groupConfig(id).entities.length > 1 ? groupReadings(id) : null), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
   setupFullscreen();
