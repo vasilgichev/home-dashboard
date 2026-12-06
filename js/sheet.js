@@ -499,7 +499,10 @@ function cameraControls(body, e, sheetParts) {
     if (!window.RTCPeerConnection || !ctx.webrtc) throw new Error('no WebRTC');
     way = 'webrtc';
     pc = new RTCPeerConnection({ iceServers: [] });
-    pc.addTransceiver('video', { direction: 'recvonly' });
+    const tr = pc.addTransceiver('video', { direction: 'recvonly' });
+    // The camera sends in bursts over its Wi-Fi: keep ~1 s in hand so the picture doesn't stop and start.
+    try { tr.receiver.jitterBufferTarget = 1000; } catch { /* not supported */ }
+    try { tr.receiver.playoutDelayHint = 1; } catch { /* not supported */ }
     const media = new MediaStream();
     pc.ontrack = (ev) => {
       media.addTrack(ev.track);
@@ -574,16 +577,18 @@ function cameraControls(body, e, sheetParts) {
   video.addEventListener('playing', () => {
     ctx.report?.(`camera ${e.entity_id}: live (${way})`);
     // How smooth it is, for the log: frames, freezes and lost packets after 20 s.
-    setTimeout(async () => {
+    const statsAt = (secs) => setTimeout(async () => {
       if (closed || !pc) return;
       try {
         const stats = await pc.getStats();
         stats.forEach((r) => {
           if (r.type !== 'inbound-rtp' || r.kind !== 'video') return;
-          ctx.report?.(`camera ${e.entity_id}: 20 s stats fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} dropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} recv=${r.packetsReceived} jitter=${r.jitter} nacks=${r.nackCount ?? '?'} plis=${r.pliCount ?? '?'} ${r.frameWidth}x${r.frameHeight}`);
+          ctx.report?.(`camera ${e.entity_id}: ${secs} s stats buffer=${pc.getReceivers()[0]?.jitterBufferTarget ?? 'n/a'}/${r.jitterBufferDelay && r.jitterBufferEmittedCount ? Math.round((1000 * r.jitterBufferDelay) / r.jitterBufferEmittedCount) : '?'}ms fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} dropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} recv=${r.packetsReceived} jitter=${r.jitter} nacks=${r.nackCount ?? '?'} plis=${r.pliCount ?? '?'} ${r.frameWidth}x${r.frameHeight}`);
         });
       } catch { /* ignore */ }
-    }, 20000);
+    }, secs * 1000);
+    statsAt(20);
+    statsAt(60);
   }, { once: true });
   webrtc().catch((err) => fallback(err.message || String(err)));
 

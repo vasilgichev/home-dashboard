@@ -732,7 +732,8 @@ function cameraTile(e, cls = '') {
   const img = el.querySelector('img');
   const refresh = () => {
     const s = state(e.entity_id);
-    if (s && !document.hidden) img.src = cameraUrl(s);
+    // Not while a camera is open full size: that one has the camera's attention.
+    if (s && !document.hidden && !document.querySelector('.camera-wrap')) img.src = cameraUrl(s);
   };
   refresh();
   every(10_000, refresh);
