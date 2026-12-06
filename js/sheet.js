@@ -583,7 +583,8 @@ function cameraControls(body, e, sheetParts) {
         const stats = await pc.getStats();
         stats.forEach((r) => {
           if (r.type !== 'inbound-rtp' || r.kind !== 'video') return;
-          ctx.report?.(`camera ${e.entity_id}: ${secs} s stats buffer=${pc.getReceivers()[0]?.jitterBufferTarget ?? 'n/a'}/${r.jitterBufferDelay && r.jitterBufferEmittedCount ? Math.round((1000 * r.jitterBufferDelay) / r.jitterBufferEmittedCount) : '?'}ms fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} dropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} recv=${r.packetsReceived} jitter=${r.jitter} nacks=${r.nackCount ?? '?'} plis=${r.pliCount ?? '?'} ${r.frameWidth}x${r.frameHeight}`);
+          const codec = stats.get(r.codecId)?.mimeType || '?';
+          ctx.report?.(`camera ${e.entity_id}: ${secs} s stats buffer=${pc.getReceivers()[0]?.jitterBufferTarget ?? 'n/a'}/${r.jitterBufferDelay && r.jitterBufferEmittedCount ? Math.round((1000 * r.jitterBufferDelay) / r.jitterBufferEmittedCount) : '?'}ms fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} dropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} recv=${r.packetsReceived} jitter=${r.jitter} nacks=${r.nackCount ?? '?'} plis=${r.pliCount ?? '?'} ${r.frameWidth}x${r.frameHeight} ${codec} decoder=${r.decoderImplementation ?? '?'} keyframes=${r.keyFramesDecoded ?? '?'}`);
         });
       } catch { /* ignore */ }
     }, secs * 1000);
