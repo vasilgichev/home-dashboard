@@ -1324,7 +1324,7 @@ button.ap-cell.busy { opacity: 0.4; }
 .net-router { font-size: 13px; color: var(--text-3); text-align: center; }
 
 /* ---------------- Heating section (home face) ---------------- */
-.tile.heat-section { grid-column: span 3; grid-row: span 2; display: flex; flex-direction: column; gap: 10px; padding: 14px; cursor: default; }
+.tile.heat-section { grid-column: span 4; grid-row: span 2; display: flex; flex-direction: column; gap: 10px; padding: 14px; cursor: default; }
 .hs-head { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; font-size: 17px; font-weight: 700; }
 .hs-head i { color: var(--text-2); font-size: 18px; }
 .heat-section.active .hs-head i { color: #FF9F0A; }
