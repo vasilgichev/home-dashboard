@@ -98,10 +98,10 @@ function describe(a) {
   const raw = st ? st.state : 'unavailable';
   let phase = phaseOf(raw);
   if (a.kind === 'coffee' && phase === 'done') phase = 'idle'; // a finished cup isn't news
-  // A status word we don't know that has sat unchanged for hours with no time left to run
-  // is a machine that finished (LG can stay on "cool_down" or "detecting" overnight).
+  // "Running" with no time left to run, unchanged for 15 minutes, is a machine that finished
+  // (LG can stay on "cool_down" or "detecting" overnight). Faults are caught above and below.
   if (phase === 'running' && minutesLeft(a) == null && st?.last_changed
-    && Date.now() - Date.parse(st.last_changed) > 4 * 3600000) phase = 'done';
+    && Date.now() - Date.parse(st.last_changed) > 15 * 60000) phase = 'done';
   const isOn = (id) => id && ctx.state(id)?.state === 'on';
   if (isOn(a.problem)) return { phase: 'error', text: 'Problem – check the machine', prog: null, ends: null };
   // A message on the machine's display (descale, empty the tray, add salt…), when it isn't busy.
