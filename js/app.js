@@ -1151,15 +1151,27 @@ function addBattery(el, id) {
 }
 
 /** Header: the emptiest thermostat battery; each room cell: a warning when its battery is low. */
+/** Other battery devices (config.batteries): [{ id, name, pct, charging }], emptiest first. */
+function otherBatteries() {
+  return (config.batteries || []).map((b) => {
+    const e = state(b.entity);
+    const pct = Math.round(parseFloat(e?.state));
+    if (!Number.isFinite(pct)) return null;
+    return { id: b.entity, name: b.name || e.attributes.friendly_name, pct, charging: b.charging && state(b.charging)?.state === 'on' };
+  }).filter(Boolean).sort((a, b) => a.pct - b.pct);
+}
+
 function paintHeatBatteries(sec) {
   const list = heatBatteries();
+  // The header pill: the emptiest battery of all (thermostats and the other devices).
+  const all = [...list, ...otherBatteries().filter((x) => !x.charging)].sort((a, b) => a.pct - b.pct);
   const btn = sec.querySelector('.hs-batt');
-  btn.hidden = !list.length;
-  if (list.length) {
-    const low = list[0];
+  btn.hidden = !all.length;
+  if (all.length) {
+    const low = all[0];
     btn.className = `hs-batt ${batteryLevel(low.pct)}`;
     btn.innerHTML = `<i class="mdi ${batteryIcon(low.pct)}"></i>${low.pct}%`;
-    btn.title = `Lowest thermostat battery: ${low.name} ${low.pct}%`;
+    btn.title = `Lowest battery: ${low.name} ${low.pct}%`;
   }
   // The % next to each name: repaint the cells when a reading has changed.
   const key = list.map((x) => `${x.id}=${x.pct}`).join();
@@ -1169,13 +1181,21 @@ function paintHeatBatteries(sec) {
 
 /** All thermostat batteries, emptiest first. */
 function openBatteries() {
-  openPanel('Thermostat batteries', (body) => {
+  openPanel('Batteries', (body) => {
     const wrap = h('div', 'batt-list');
-    heatBatteries().forEach((x) => {
-      const r = h('div', `batt-row ${batteryLevel(x.pct)}`, `<i class="mdi ${batteryIcon(x.pct)}"></i><span class="batt-name"></span><div class="batt-bar"><span style="width:${x.pct}%"></span></div><b>${x.pct}%</b>`);
+    const row = (x) => {
+      const r = h('div', `batt-row ${x.charging ? 'green' : batteryLevel(x.pct)}`, `<i class="mdi ${x.charging ? 'mdi-battery-charging' : batteryIcon(x.pct)}"></i><span class="batt-name"></span><div class="batt-bar"><span style="width:${x.pct}%"></span></div><b>${x.pct}%</b>`);
       r.querySelector('.batt-name').textContent = x.name;
-      wrap.appendChild(r);
-    });
+      if (x.charging) r.title = `${x.name} is charging`; // the charging icon says it
+      return r;
+    };
+    const section = (title, items) => {
+      if (!items.length) return;
+      wrap.appendChild(h('div', 'batt-head', title));
+      items.forEach((x) => wrap.appendChild(row(x)));
+    };
+    section('Thermostats', heatBatteries());
+    section('Other devices', otherBatteries());
     const note = h('div', 'batt-note');
     note.textContent = `Green above ${BATTERY_OK}%, yellow ${BATTERY_LOW + 1}–${BATTERY_OK}%, red at ${BATTERY_LOW}% or less.`;
     wrap.appendChild(note);

@@ -250,6 +250,15 @@ window.DASHBOARD_CONFIG = {
     trend: 'sensor.garden_weather_station_weather_trend',
   },
 
+  // Other battery devices, in the batteries list (tap the battery in the heating header).
+  // charging = a sensor that says it's on its charger.
+  batteries: [
+    { name: 'Weather station', entity: 'sensor.garden_weather_station_battery' },
+    { name: 'Garage door sensor', entity: 'sensor.garage_door_battery' },
+    { name: 'Garden speaker', entity: 'sensor.sonos_move_2_battery', charging: 'binary_sensor.sonos_move_2_charging' },
+    { name: 'Presence sensor', entity: 'sensor.presence_multi_sensor_fp300_battery' },
+  ],
+
   // Shopping face: a Home Assistant to-do list.
   shoppingList: 'todo.shopping_list',
 

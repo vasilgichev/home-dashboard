@@ -1561,3 +1561,14 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-member.heating b { color: rgba(255, 255, 255, 0.85); }
 .hs-unit.heating .hs-member b { color: rgba(255, 255, 255, 0.85); }
 .hs-member { padding-bottom: 1px; }
+
+.batt-head { margin: 6px 4px 0; font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.batt-head:first-child { margin-top: 0; }
+/* Batteries list: two columns so it fits on the iPad without scrolling. */
+.batt-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.batt-head, .batt-note { grid-column: 1 / -1; }
+.batt-row { grid-template-columns: 20px 1fr auto; gap: 8px; padding: 8px 12px; position: relative; overflow: hidden; }
+.batt-row .batt-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0; background: rgba(255, 255, 255, 0.08); }
+.batt-row .batt-bar span { border-radius: 0; }
+.batt-row i { font-size: 18px; }
+.batt-row .batt-name { font-size: 14px; }
