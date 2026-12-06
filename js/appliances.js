@@ -15,7 +15,7 @@ const KIND_ICON = {
 const OFF = ['off', 'power_off', 'inactive', 'sleep', 'unavailable', 'unknown', 'not_connected'];
 const IDLE = ['ready', 'initial', 'on', 'standby', 'idle', 'cancel', 'aborting', 'programmed'];
 const PAUSED = ['pause', 'paused'];
-const DONE = ['finished', 'end', 'programme_ended', 'program_ended', 'complete', 'completed', 'rinse_hold'];
+const DONE = ['finished', 'end', 'programme_ended', 'program_ended', 'complete', 'completed', 'rinse_hold', 'cool_down'];
 const ERROR = ['error', 'failure', 'actionrequired', 'action_required', 'service', 'program_interrupted'];
 const WAITING = ['delayedstart', 'delayed_start', 'reservation', 'waiting_to_start'];
 
@@ -98,6 +98,10 @@ function describe(a) {
   const raw = st ? st.state : 'unavailable';
   let phase = phaseOf(raw);
   if (a.kind === 'coffee' && phase === 'done') phase = 'idle'; // a finished cup isn't news
+  // A status word we don't know that has sat unchanged for hours with no time left to run
+  // is a machine that finished (LG can stay on "cool_down" or "detecting" overnight).
+  if (phase === 'running' && minutesLeft(a) == null && st?.last_changed
+    && Date.now() - Date.parse(st.last_changed) > 4 * 3600000) phase = 'done';
   const isOn = (id) => id && ctx.state(id)?.state === 'on';
   if (isOn(a.problem)) return { phase: 'error', text: 'Problem – check the machine', prog: null, ends: null };
   // A message on the machine's display (descale, empty the tray, add salt…), when it isn't busy.
@@ -113,7 +117,11 @@ function describe(a) {
     case 'idle': text = 'Ready'; break;
     case 'done': {
       const at = st?.last_changed ? new Date(st.last_changed) : null;
-      text = at ? `Done at ${fmtClock(at)}` : 'Done';
+      const day = at && new Date(at).toDateString();
+      const yesterday = new Date(Date.now() - 86400000).toDateString();
+      const when = !at ? '' : day === new Date().toDateString() ? ` at ${fmtClock(at)}`
+        : day === yesterday ? ` yesterday ${fmtClock(at)}` : ` ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })}`;
+      text = `Done${when}`;
       break;
     }
     case 'error': text = word(raw).includes('action') ? 'Needs attention' : word(raw).includes('interrupt') ? 'Interrupted' : 'Problem'; break;
