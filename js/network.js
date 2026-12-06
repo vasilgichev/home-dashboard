@@ -98,6 +98,12 @@ const mbps = (id) => {
   const unit = (e.attributes.unit_of_measurement || 'Mbit/s').toLowerCase();
   return unit.startsWith('g') ? v * 1000 : unit.startsWith('k') ? v / 1000 : v;
 };
+/** "by Speedtest · Sofia" – which test, and against which server. */
+function speedSource(c) {
+  if (/fast/i.test(c.download)) return ' by Fast.com';
+  const srv = ctx.state(c.download)?.attributes.server;
+  return srv?.location ? ` by Speedtest · ${srv.location}` : ' by Speedtest';
+}
 const fmtSpeed = (v) => (v == null ? '–' : v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Gbps` : `${Math.round(v)} Mbps`);
 
 async function toggleGuest(btn) {
@@ -156,7 +162,7 @@ function paint(el) {
     const at = Date.parse(ctx.state(c.download).last_updated);
     const when = Number.isFinite(at) ? new Date(at) : null;
     el.querySelector('.net-speed-note span').textContent = when
-      ? `Measured ${when.toDateString() === new Date().toDateString() ? 'at' : when.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by ${/fast/i.test(c.download) ? 'Fast.com' : 'Speedtest.net'}`
+      ? `Measured ${when.toDateString() === new Date().toDateString() ? 'at' : when.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${speedSource(c)}`
       : '';
   }
   for (const [k, id] of Object.entries({ wifi: c.wifi, wired: c.wired, iot: c.iot, guests: c.guests })) {

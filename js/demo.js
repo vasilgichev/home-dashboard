@@ -123,7 +123,9 @@ const ENTITIES = [
   e('sensor.deco_wired', '11', { friendly_name: 'Wired clients' }, null),
   e('sensor.deco_iot', '9', { friendly_name: 'IoT clients' }, null),
   e('sensor.deco_guests', '0', { friendly_name: 'Guest wifi clients' }, null),
-  e('sensor.fast_com_download', '742.6', { friendly_name: 'Fast.com Download', unit_of_measurement: 'Mbit/s' }, null),
+  e('sensor.internet_download', '775.3', { friendly_name: 'Internet Download', unit_of_measurement: 'Mbit/s', server: { name: 'GSL Networks', location: 'Sofia', country: 'Bulgaria' } }, null),
+  e('sensor.internet_upload', '809.2', { friendly_name: 'Internet Upload', unit_of_measurement: 'Mbit/s' }, null),
+  e('sensor.internet_ping', '1.2', { friendly_name: 'Internet Ping', unit_of_measurement: 'ms' }, null),
   e('sensor.deco_cpu', '4', { friendly_name: 'CPU used', unit_of_measurement: '%' }, null),
   e('sensor.deco_mem', '54', { friendly_name: 'Memory used', unit_of_measurement: '%' }, null),
   e('switch.guest_wifi_2_4g', 'off', { friendly_name: 'Guest WIFI 2.4G' }, null),
@@ -182,7 +184,7 @@ export const DEMO_NETWORK = {
   wifi: 'sensor.deco_wifi', wired: 'sensor.deco_wired', iot: 'sensor.deco_iot', guests: 'sensor.deco_guests',
   cpu: 'sensor.deco_cpu', memory: 'sensor.deco_mem',
   guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
-  download: 'sensor.fast_com_download',
+  download: 'sensor.internet_download', upload: 'sensor.internet_upload', ping: 'sensor.internet_ping',
 };
 
 export const DEMO_HEALTH = [
