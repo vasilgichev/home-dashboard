@@ -184,7 +184,6 @@ window.DASHBOARD_CONFIG = {
   // Room order (area IDs from Settings › Areas). Unlisted rooms follow alphabetically.
   areaOrder: [],
 
-  // Entities and rooms you never want to see.
   // TVs tile on the home face, with a remote panel. remote = the Android TV Remote entity
   // (power, keys, apps); player = its Google Cast player (what's playing); volume = a
   // soundbar to turn up and down instead of the TV's own volume.
@@ -217,6 +216,7 @@ window.DASHBOARD_CONFIG = {
     { name: 'Heart Rate', kind: 'heart', entity: 'sensor.evlampi_heart_rate' },
   ],
 
+  // Entities and rooms you never want to see.
   hiddenEntities: [
     'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
     'media_player.unnamed_room', // Era 300 surrounds: they play with the Arc

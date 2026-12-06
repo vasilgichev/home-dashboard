@@ -782,7 +782,7 @@ function paintWeather(el, e) {
   el.querySelector('.w-cond').textContent = label;
 }
 
-const PAINTERS = { acc: paintAcc, thermo: paintThermo, weather: paintWeather };
+const PAINTERS = { acc: paintAcc, thermo: paintThermo, weather: paintWeather, heatcell: paintHeatCell };
 
 function tileFor(e, { showRoom }) {
   switch (M.domainOf(e.entity_id)) {
@@ -944,9 +944,99 @@ function primaryThermostat() {
   return all.find((e) => e.state !== 'unavailable') || all[0] || null;
 }
 
+/** Every room with heating, in Climate-face order: [{ e }] thermostats, [{ area }] sensor-only rooms. */
+function heatingItems() {
+  const list = categoryEntities('climate');
+  const groupRank = (e) => (groupIds().indexOf(e.entity_id) + 1 || 999);
+  const thermos = list.filter((e) => M.domainOf(e.entity_id) === 'climate').sort((a, b) => groupRank(a) - groupRank(b));
+  const inStack = new Set(thermos.filter((e) => isGroup(e.entity_id)).flatMap((e) => groupCompanions(e.entity_id).map((c) => c.entity_id)));
+  const lastRank = (e) => config.climateLast.indexOf(areaOfEntity(e.entity_id));
+  const shown = thermos.filter((e) => !inStack.has(e.entity_id));
+  const out = [];
+  const push = (e) => { out.push({ e }); if (isGroup(e.entity_id)) groupCompanions(e.entity_id).forEach((c) => out.push({ e: c })); };
+  shown.filter((e) => lastRank(e) === -1).forEach(push);
+  const covered = new Set(thermos.flatMap((e) => (isGroup(e.entity_id) ? groupMembers(e.entity_id) : [e])).map((e) => areaOfEntity(e.entity_id) || '__none'));
+  climateSensorAreas().filter((a) => !covered.has(a)).forEach((area) => out.push({ area }));
+  shown.filter((e) => lastRank(e) !== -1).sort((a, b) => lastRank(a) - lastRank(b)).forEach(push);
+  return out;
+}
+
+const shortRoom = (name) => String(name || '').replace(/bedroom/i, 'Bed').replace(/bathroom/i, 'Bath');
+
+/** Home face: all the heating in one section, a small cell per room. Tap a room for its controls. */
+function heatingSection() {
+  const items = heatingItems();
+  if (!items.length) return null;
+  const el = h('div', 'tile glass heat-section');
+  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><small></small></div><div class="hs-grid"></div>';
+  const grid = el.querySelector('.hs-grid');
+  grid.style.setProperty('--hs-cols', Math.max(3, Math.ceil(items.length / 2)));
+  items.forEach(({ e, area }) => {
+    const c = h('button', 'hs-cell', '<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>');
+    if (e) {
+      c.dataset.kind = 'heatcell';
+      c.dataset.entity = e.entity_id;
+      c.addEventListener('click', () => openSheet(e.entity_id));
+      track(e.entity_id, c);
+      paint(c);
+    } else {
+      c.dataset.kind = 'heatreading';
+      c.dataset.area = area;
+      c.disabled = true;
+      paintHeatReading(c);
+    }
+    grid.appendChild(c);
+  });
+  paintHeatHead(el);
+  return el;
+}
+
+function paintHeatCell(c, e) {
+  if (!e) return;
+  const a = e.attributes;
+  const group = isGroup(e.entity_id);
+  const down = e.state === 'unavailable';
+  const off = e.state === 'off';
+  const heating = !down && M.hvacAction(e) === 'heating';
+  c.classList.toggle('heating', heating);
+  c.classList.toggle('dim', down || off);
+  c.querySelector('.hs-name').textContent = shortRoom(thermostatTitle(e));
+  c.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
+    : group && a.mixed ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(a.temperature);
+  let now = '';
+  if (down) now = 'No response';
+  else if (group) {
+    const temps = groupMembers(e.entity_id).map((m) => m.attributes.current_temperature).filter((t) => t != null).map(Number);
+    if (temps.length) {
+      const lo = Math.min(...temps); const hi = Math.max(...temps);
+      now = lo === hi ? `${oneDecimal(lo)}°` : `${oneDecimal(lo)}–${oneDecimal(hi)}°`;
+    }
+  } else if (a.current_temperature != null) now = `${oneDecimal(a.current_temperature)}°`;
+  c.querySelector('.hs-now').textContent = now;
+  const sec = c.closest('.heat-section');
+  if (sec) paintHeatHead(sec);
+}
+
+function paintHeatReading(c) {
+  const areaId = c.dataset.area;
+  const inArea = allVisible().filter((e) => M.domainOf(e.entity_id) === 'sensor' && (areaOfEntity(e.entity_id) || '__none') === areaId);
+  const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
+  const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
+  c.querySelector('.hs-name').textContent = config.sensorLabels[areaId] || areaName(areaId);
+  c.querySelector('.hs-temp').textContent = temp ? oneDecimal(temp.state).replace('-', '−') : '–';
+  c.querySelector('.hs-now').textContent = hum ? `${Math.round(parseFloat(hum.state))}%` : '';
+}
+
+function paintHeatHead(sec) {
+  const n = sec.querySelectorAll('.hs-cell.heating').length;
+  sec.querySelector('.hs-head small').textContent = n ? `${n} heating` : 'Not heating';
+  sec.classList.toggle('active', n > 0);
+}
+
 function homeTiles() {
   if (config.homeShows === 'heating') {
-    const heating = categoryTiles('climate').filter((el) => el.matches('.thermo, .th-stack'));
+    const section = heatingSection();
+    const heating = section ? [section] : [];
     if (heating.length) return [...heating, ...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : []), ...(networkEnabled() ? [networkTile()] : [])];
   }
   const out = [];
@@ -1193,6 +1283,7 @@ function queueRefresh() {
     document.querySelectorAll('.page-sub[data-area]').forEach((el) => { el.textContent = roomSummary(el.dataset.area); });
     document.querySelectorAll('.page-sub[data-cat]').forEach((el) => { el.textContent = categorySummaryText(el.dataset.cat); });
     document.querySelectorAll('[data-kind="roomclimate"]').forEach(paintRoomClimate);
+    document.querySelectorAll('[data-kind="heatreading"]').forEach(paintHeatReading);
     document.querySelectorAll('[data-kind="alloff"]').forEach(paintAllOff);
     paintGarage();
     document.querySelectorAll('[data-kind="thermo"]').forEach(paint);
