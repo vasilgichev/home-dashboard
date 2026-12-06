@@ -134,6 +134,38 @@ function mute(t) {
   return key(t, 'VOLUME_MUTE');
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const activity = (t) => ctx.state(t.remote)?.attributes.current_activity || '';
+const log = (msg) => ctx.report?.(`TV: ${msg}`);
+
+/** Opens an app. A TV that is off (or in standby) is woken first: an app sent while it is
+ * still waking up gets dropped. Then checks the app really came up, and tries once more. */
+async function openApp(t, app, btn) {
+  const name = appName(app);
+  btn?.classList.add('busy');
+  try {
+    if (!describe(t).on) {
+      ctx.toast(`Turning on ${t.name}…`);
+      if (!await call('remote', 'turn_on', { entity_id: t.remote }, t.name)) return;
+      for (let i = 0; i < 16 && ctx.state(t.remote)?.state !== 'on'; i += 1) await sleep(500);
+      await sleep(2500); // the home screen needs a moment before it takes an app
+    }
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      log(`${t.name}: open ${app} (try ${attempt}, now ${ctx.state(t.remote)?.state} ${activity(t)})`);
+      if (!await call('remote', 'turn_on', { entity_id: t.remote, activity: app }, t.name)) { log(`${t.name}: open ${app} failed`); return; }
+      if (attempt === 1) ctx.toast(`Opening ${name}…`);
+      for (let i = 0; i < 12; i += 1) {
+        await sleep(500);
+        if (activity(t) === app) { log(`${t.name}: ${app} is open`); return; }
+      }
+    }
+    log(`${t.name}: ${app} did not open (showing ${activity(t) || 'nothing'})`);
+    ctx.toast(`${name} didn't open on ${t.name} – is it installed there?`);
+  } finally {
+    btn?.classList.remove('busy');
+  }
+}
+
 function openRemote(t) {
   if (!t) return;
   shown = t.name;
@@ -179,9 +211,7 @@ function openRemote(t) {
     el.querySelector('.tv-vol-down').addEventListener('click', () => volume(cur(), -1));
     el.querySelector('.tv-vol-up').addEventListener('click', () => volume(cur(), 1));
     el.querySelector('.tv-mute').addEventListener('click', () => mute(cur()));
-    el.querySelectorAll('[data-app]').forEach((b) => b.addEventListener('click', async () => {
-      if (await call('remote', 'turn_on', { entity_id: cur().remote, activity: b.dataset.app }, cur().name)) ctx.toast(`Opening ${appName(b.dataset.app)}…`);
-    }));
+    el.querySelectorAll('[data-app]').forEach((b) => b.addEventListener('click', () => openApp(cur(), b.dataset.app, b)));
     body.appendChild(el);
     tiles.add(el);
     paint(el);
