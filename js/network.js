@@ -38,7 +38,8 @@ function guest() {
 export function networkTile() {
   const el = document.createElement('div');
   el.className = 'tile glass acc net-tile';
-  el.innerHTML = '<div class="t-icon"><i class="mdi"></i></div><div class="t-name">Network</div><div class="t-sub"></div>';
+  el.innerHTML = '<div class="t-icon"><i class="mdi"></i><span class="net-badge" title="Guest Wi-Fi on"><i class="mdi mdi-account-multiple"></i></span></div>'
+    + '<div class="t-name">Network</div><div class="t-sub"></div>';
   ctx.bindPress(el, { onTap: openDetails, onLong: openDetails });
   tiles.add(el);
   paint(el);
@@ -133,12 +134,25 @@ function paint(el) {
   if (el.classList.contains('net-tile')) {
     el.classList.toggle('up', inet === 'online');
     el.classList.toggle('alert', inet === 'offline');
-    el.querySelector('.t-icon i').className = `mdi ${inet === 'offline' ? 'mdi-web-off' : 'mdi-web'}`;
+    el.querySelector('.t-icon > i').className = `mdi ${inet === 'offline' ? 'mdi-web-off' : 'mdi-web'}`;
+    el.classList.toggle('guest', guestOn);
     const down = mbps(c.download);
-    el.querySelector('.t-sub').textContent = inet === 'offline' ? 'Internet down'
-      : guestOn ? 'Guest Wi-Fi on'
-        : down != null ? `↓ ${fmtSpeed(down)}`
-          : inet === 'unknown' ? 'No router data' : total != null ? `${total} devices` : 'Online';
+    const up = mbps(c.upload);
+    const sub = el.querySelector('.t-sub');
+    const speed = inet !== 'offline' && down != null;
+    sub.classList.toggle('net-speeds', speed);
+    if (speed) {
+      // Two short lines: ↓ 775 Mbps / ↑ 809 Mbps
+      sub.replaceChildren(...[`↓ ${fmtSpeed(down)}`, up != null ? `↑ ${fmtSpeed(up)}` : null].filter(Boolean).map((t) => {
+        const line = document.createElement('span');
+        line.textContent = t;
+        return line;
+      }));
+    } else {
+      sub.textContent = inet === 'offline' ? 'Internet down' : guestOn ? 'Guest Wi-Fi on'
+        : inet === 'unknown' ? 'No router data' : total != null ? `${total} devices` : 'Online';
+    }
+    el.title = guestOn ? 'Guest Wi-Fi is on' : '';
     return;
   }
 

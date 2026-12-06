@@ -1387,3 +1387,8 @@ button.ap-cell.busy { opacity: 0.4; }
 .net-speed-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: -6px; padding: 0 4px; font-size: 13px; color: var(--text-3); }
 .net-test { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 13px; font-weight: 600; }
 .net-test:disabled { opacity: 0.5; }
+/* Guest Wi-Fi on: a small badge on the Network tile's globe. */
+.net-tile .t-icon { position: relative; }
+.net-badge { display: none; position: absolute; right: -10px; bottom: -2px; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #FF9F0A; color: #fff; font-size: 13px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.net-tile.guest .net-badge { display: grid; }
+.t-sub.net-speeds { display: flex; flex-direction: column; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.25; -webkit-line-clamp: unset; overflow: visible; }
