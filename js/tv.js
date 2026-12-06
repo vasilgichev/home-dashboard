@@ -9,6 +9,10 @@ let shown = null; // the TV the remote panel is showing
 
 // Android/Google TV app packages and what to call them.
 const APPS = {
+  'com.stremio.one': 'Stremio',
+  'com.formulaone.production': 'F1 TV',
+  'com.android.tv.settings': 'Settings',
+  'com.google.android.apps.tv.dreamx': 'Screensaver',
   'com.netflix.ninja': 'Netflix',
   'com.google.android.youtube.tv': 'YouTube',
   'com.google.android.youtube.tvkids': 'YouTube Kids',
@@ -25,10 +29,9 @@ const APPS = {
   'com.google.android.apps.tv.launcherx': 'Home',
 };
 const FAVOURITES = [
+  { name: 'Stremio', app: 'com.stremio.one', icon: 'mdi-movie-open-play' },
   { name: 'YouTube', app: 'com.google.android.youtube.tv', icon: 'mdi-youtube' },
-  { name: 'Netflix', app: 'com.netflix.ninja', icon: 'mdi-netflix' },
-  { name: 'Prime Video', app: 'com.amazon.amazonvideo.livingroom', icon: 'mdi-filmstrip-box' },
-  { name: 'Disney+', app: 'com.disney.disneyplus', icon: 'mdi-castle' },
+  { name: 'F1 TV', app: 'com.formulaone.production', icon: 'mdi-flag-checkered' },
 ];
 
 const appName = (pkg) => {
@@ -49,7 +52,7 @@ function describe(t) {
   if (!on) return { on: false, text: 'Off', detail: '' };
   const app = appName(r?.attributes.current_activity) || p?.attributes.app_name || '';
   const title = p && ['playing', 'paused'].includes(p.state) ? [p.attributes.media_title, p.attributes.media_artist || p.attributes.media_series_title].filter(Boolean).join(' · ') : '';
-  return { on: true, text: app && app !== 'Home' ? app : 'On', detail: title, paused: p?.state === 'paused' };
+  return { on: true, text: app && !['Home', 'Systemui'].includes(app) ? app : 'On', detail: title, paused: p?.state === 'paused' };
 }
 
 export function tvsEnabled() {
