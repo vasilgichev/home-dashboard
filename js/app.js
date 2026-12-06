@@ -977,10 +977,9 @@ function heatingSection() {
   const items = heatingItems();
   if (!items.some((x) => x.units)) return null;
   const el = h('div', 'tile glass heat-section');
-  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><span class="hs-sun"></span><button class="hs-batt" hidden></button><small></small></div><div class="hs-grid"></div>';
+  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><span class="hs-sun"></span><small></small></div><div class="hs-grid"></div>';
   const grid = el.querySelector('.hs-grid');
   const outside = el.querySelector('.hs-outside');
-  el.querySelector('.hs-batt').addEventListener('click', (ev) => { ev.stopPropagation(); openBatteries(); });
   let slots = 0;
   items.forEach(({ units, area }) => {
     if (area) {
@@ -1163,20 +1162,24 @@ function otherBatteries() {
 
 function paintHeatBatteries(sec) {
   const list = heatBatteries();
-  // The header pill: the emptiest battery of all (thermostats and the other devices).
-  const all = [...list, ...otherBatteries().filter((x) => !x.charging)].sort((a, b) => a.pct - b.pct);
-  const btn = sec.querySelector('.hs-batt');
-  btn.hidden = !all.length;
-  if (all.length) {
-    const low = all[0];
-    btn.className = `hs-batt ${batteryLevel(low.pct)}`;
-    btn.innerHTML = `<i class="mdi ${batteryIcon(low.pct)}"></i>${low.pct}%`;
-    btn.title = `Lowest battery: ${low.name} ${low.pct}%`;
-  }
   // The % next to each name: repaint the cells when a reading has changed.
   const key = list.map((x) => `${x.id}=${x.pct}`).join();
   if (sec.dataset.batt !== undefined && sec.dataset.batt !== key) sec.querySelectorAll('.hs-unit').forEach((u) => paint(u));
   sec.dataset.batt = key;
+}
+
+/** The battery pill next to the page bar: the emptiest battery of all. Tap for the list. */
+function paintBattPill() {
+  const btn = document.querySelector('#dots .dot-batt');
+  if (!btn) return;
+  const all = [...heatBatteries(), ...otherBatteries().filter((x) => !x.charging)].sort((a, b) => a.pct - b.pct);
+  btn.hidden = !all.length;
+  if (!all.length) return;
+  const low = all[0];
+  const html = `<i class="mdi ${batteryIcon(low.pct)}"></i>${low.pct}%`;
+  btn.className = `dot-batt ${batteryLevel(low.pct)}`;
+  if (btn.innerHTML !== html) btn.innerHTML = html;
+  btn.title = `Lowest battery: ${low.name} ${low.pct}%`;
 }
 
 /** All thermostat batteries, emptiest first. */
@@ -1352,11 +1355,17 @@ function renderDots() {
     b.addEventListener('click', () => goToPage(i));
     dots.appendChild(b);
   });
+  const batt = h('button', 'dot-batt');
+  batt.hidden = true;
+  batt.setAttribute('aria-label', 'Batteries');
+  batt.addEventListener('click', openBatteries);
+  dots.appendChild(batt);
+  paintBattPill();
   paintDots();
 }
 
 function paintDots() {
-  [...$('#dots').children].forEach((d, i) => d.classList.toggle('active', i === store.pageIndex));
+  [...$('#dots').querySelectorAll('.dot')].forEach((d, i) => d.classList.toggle('active', i === store.pageIndex));
   const page = store.pages[store.pageIndex];
   document.body.classList.toggle('on-clock', page?.type === 'clock');
 }
@@ -1534,6 +1543,7 @@ function queueRefresh() {
     document.querySelectorAll('[data-kind="roomclimate"]').forEach(paintRoomClimate);
     document.querySelectorAll('[data-kind="heatreading"]').forEach(paintHeatReading);
     document.querySelectorAll('.heat-section').forEach(paintHeatBatteries);
+    paintBattPill();
     document.querySelectorAll('[data-kind="alloff"]').forEach(paintAllOff);
     paintGarage();
     document.querySelectorAll('[data-kind="thermo"]').forEach(paint);

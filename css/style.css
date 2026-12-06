@@ -1572,3 +1572,11 @@ button.ap-cell.busy { opacity: 0.4; }
 .batt-row .batt-bar span { border-radius: 0; }
 .batt-row i { font-size: 18px; }
 .batt-row .batt-name { font-size: 14px; }
+
+/* The battery pill at the end of the page bar */
+.dot-batt { display: inline-flex; align-items: center; gap: 2px; height: 34px; margin-left: 4px; padding: 0 10px 0 8px; border-radius: 99px; border-left: 1px solid rgba(255, 255, 255, 0.15); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.dot-batt[hidden] { display: none; }
+.dot-batt i { font-size: 18px; }
+.dot-batt.green i { color: #30D158; }
+.dot-batt.yellow, .dot-batt.yellow i { color: #FFD60A; }
+.dot-batt.red, .dot-batt.red i { color: #FF453A; }
