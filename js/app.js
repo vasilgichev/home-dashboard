@@ -730,13 +730,19 @@ function cameraTile(e, cls = '') {
   el.innerHTML = '<img alt=""><div class="cam-label"><span class="live-dot"></span><span></span></div>';
   el.querySelector('.cam-label span:last-child').textContent = M.shortName(e, '');
   const img = el.querySelector('img');
+  let last = 0;
+  // A new picture every 10 s, only while the tile is on screen (its page showing) and
+  // no camera is open full size; on coming back into view, a fresh one straight away.
   const refresh = () => {
     const s = state(e.entity_id);
-    // Not while a camera is open full size: that one has the camera's attention.
-    if (s && !document.hidden && !document.querySelector('.camera-wrap')) img.src = cameraUrl(s);
+    if (!s || document.hidden || document.querySelector('.camera-wrap') || Date.now() - last < 10_000) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.right <= 0 || r.left >= innerWidth || r.bottom <= 0 || r.top >= innerHeight) return;
+    last = Date.now();
+    img.src = cameraUrl(s);
   };
-  refresh();
-  every(10_000, refresh);
+  requestAnimationFrame(refresh);
+  every(1000, refresh);
   bindPress(el, { onTap: () => openSheet(e.entity_id), onLong: () => openSheet(e.entity_id) });
   return el;
 }
