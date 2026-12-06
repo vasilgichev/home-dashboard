@@ -1894,7 +1894,7 @@ async function start() {
   if (settings.hideUnavailable != null) config.hideUnavailable = settings.hideUnavailable;
   if (settings.idleSeconds != null) config.idleSeconds = settings.idleSeconds;
   applyWallpaper(settings.wallpaper || config.wallpaper);
-  initSheet({ state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) && groupConfig(id).entities.length > 1 ? groupReadings(id) : null), url, cameraUrl });
+  initSheet({ stream: (id) => store.conn.cameraStream?.(id) ?? Promise.reject(new Error('no stream')), report: (m) => report(m), state, call, humidity: humidityFor, name: (e) => tileName(e), areaName: (id) => (isGroup(id) ? '' : roomOf(id)), members: (id) => (isGroup(id) && groupConfig(id).entities.length > 1 ? groupReadings(id) : null), url, cameraUrl });
 
   $('#settings-btn').addEventListener('click', openSettings);
   setupFullscreen();

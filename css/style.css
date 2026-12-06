@@ -1580,3 +1580,11 @@ button.ap-cell.busy { opacity: 0.4; }
 .dot-batt.green i { color: #30D158; }
 .dot-batt.yellow, .dot-batt.yellow i { color: #FFD60A; }
 .dot-batt.red, .dot-batt.red i { color: #FF453A; }
+
+/* Camera opened: live video over the still picture once it plays */
+.camera-wrap { position: relative; }
+.camera-wrap .camera-video { position: absolute; inset: 0; height: 100%; opacity: 0; transition: opacity 0.3s; }
+.camera-wrap.playing .camera-video { opacity: 1; }
+.camera-live { position: absolute; right: 14px; top: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+.camera-live i { font-size: 9px; color: #8E8E93; }
+.camera-wrap.playing .camera-live i { color: #FF453A; }

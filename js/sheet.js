@@ -440,18 +440,70 @@ function mediaControls(body, e) {
   return paint;
 }
 
+/** A camera, opened: the live video stream (HLS, which Safari plays itself). Until it plays,
+ * and if it can't, a still picture refreshed every 2 seconds. */
 function cameraControls(body, e, sheetParts) {
   sheetParts.sheet.classList.add('wide');
+  const wrap = h('div', 'camera-wrap');
   const img = h('img', 'camera-full');
   img.alt = '';
-  body.appendChild(img);
+  const video = document.createElement('video');
+  video.className = 'camera-full camera-video';
+  Object.assign(video, { muted: true, autoplay: true, playsInline: true });
+  video.setAttribute('playsinline', '');
+  video.setAttribute('muted', '');
+  const badge = h('span', 'camera-live', '<i class="mdi mdi-circle"></i> Connecting…');
+  wrap.append(img, video, badge);
+  body.appendChild(wrap);
+
+  let timer = null;
+  let closed = false;
   const refresh = () => {
     const s = ctx.state(e.entity_id);
     if (s?.attributes.entity_picture) img.src = ctx.cameraUrl(s);
   };
+  const stills = (why) => {
+    if (closed) return;
+    wrap.classList.remove('playing');
+    badge.innerHTML = '<i class="mdi mdi-image-outline"></i> Snapshots';
+    badge.title = why || '';
+    if (!timer) timer = setInterval(refresh, 2000);
+    if (why) ctx.report?.(`camera ${e.entity_id}: snapshots (${why})`);
+  };
   refresh();
-  const timer = setInterval(refresh, 2000);
-  return { update: () => {}, cleanup: () => clearInterval(timer) };
+  timer = setInterval(refresh, 2000);
+
+  const canHls = video.canPlayType('application/vnd.apple.mpegurl');
+  if (!canHls) {
+    stills();
+  } else {
+    ctx.stream(e.entity_id).then((r) => {
+      if (closed) return;
+      if (!r?.url) throw new Error('no stream address');
+      video.src = ctx.url(r.url);
+      video.play().catch(() => {});
+    }).catch((err) => stills(err.message || String(err)));
+    video.addEventListener('playing', () => {
+      if (closed) return;
+      wrap.classList.add('playing');
+      badge.innerHTML = '<i class="mdi mdi-circle"></i> Live';
+      clearInterval(timer);
+      timer = null;
+    });
+    video.addEventListener('error', () => stills(`video error ${video.error?.code || ''}`));
+    // No picture after 15 s: stay on snapshots.
+    setTimeout(() => { if (!closed && !wrap.classList.contains('playing')) stills('stream did not start in 15 s'); }, 15000);
+  }
+  return {
+    update: () => {},
+    cleanup: () => {
+      closed = true;
+      clearInterval(timer);
+      video.pause();
+      video.removeAttribute('src');
+      video.load(); // stops the download
+    },
+  };
 }
 
 function infoControls(body, e) {
