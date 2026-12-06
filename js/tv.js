@@ -29,9 +29,10 @@ const APPS = {
   'com.google.android.apps.tv.launcherx': 'Home',
 };
 const FAVOURITES = [
-  { name: 'Stremio', app: 'com.stremio.one', icon: 'mdi-movie-open-play' },
-  { name: 'YouTube', app: 'com.google.android.youtube.tv', icon: 'mdi-youtube' },
-  { name: 'F1 TV', app: 'com.formulaone.production', icon: 'mdi-flag-checkered' },
+  // link: the app's own web/app link, which some TVs accept when they refuse the package name.
+  { name: 'Stremio', app: 'com.stremio.one', link: 'stremio:///', icon: 'mdi-movie-open-play' },
+  { name: 'YouTube', app: 'com.google.android.youtube.tv', link: 'https://www.youtube.com', icon: 'mdi-youtube' },
+  { name: 'F1 TV', app: 'com.formulaone.production', link: 'https://f1tv.formula1.com', icon: 'mdi-flag-checkered' },
 ];
 
 const appName = (pkg) => {
@@ -153,6 +154,8 @@ async function openApp(t, app, btn) {
     // Two ways: the Home Assistant app on the TV (if it has it), and Android TV Remote.
     const ways = [];
     if (t.notify) ways.push(['tv app', () => ctx.callService('notify', t.notify.replace(/^notify\./, ''), { message: 'command_launch_app', data: { package_name: app } })]);
+    const link = FAVOURITES.find((f) => f.app === app)?.link;
+    if (link) ways.push(['link', () => ctx.callService('remote', 'turn_on', { entity_id: t.remote, activity: link })]);
     ways.push(['remote', () => ctx.callService('remote', 'turn_on', { entity_id: t.remote, activity: app })]);
     for (const [how, send] of ways) {
       log(`${t.name}: open ${app} by ${how} (now ${ctx.state(t.remote)?.state} ${activity(t)})`);
