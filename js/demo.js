@@ -132,7 +132,7 @@ const ENTITIES = [
   e('sensor.second_bedroom_battery', '91', { friendly_name: 'second_bedroom Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
   e('sensor.second_bathroom_battery', '94', { friendly_name: 'second_bathroom Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
   e('sensor.guest_battery', '74', { friendly_name: 'guest Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
-  e('sensor.laundry_battery', '66', { friendly_name: 'laundry Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
+  e('sensor.laundry_battery', '45', { friendly_name: 'laundry Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
   e('sensor.garage_battery', '24', { friendly_name: 'garage Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
   e('sensor.office_battery', '80', { friendly_name: 'office Battery', device_class: 'battery', unit_of_measurement: '%' }, null),
   e('sensor.be65pro_download_speed', '4120', { friendly_name: 'Router Download speed', unit_of_measurement: 'KiB/s', device_class: 'data_rate' }, null),

@@ -1111,7 +1111,9 @@ function paintHeatReading(c) {
 
 /* ---------------- thermostat batteries ---------------- */
 
-const BATTERY_LOW = 30; // % and under: a warning on the room's cell
+// Battery colours: green above 50%, yellow 21–50%, red 20% and under.
+const BATTERY_OK = 50;
+const BATTERY_LOW = 20;
 
 /** The battery sensor of a thermostat: same device, or (no registry, e.g. demo) same name. */
 function batteryFor(id) {
@@ -1134,7 +1136,7 @@ function heatBatteries() {
 }
 
 const batteryIcon = (pct) => (pct <= 10 ? 'mdi-battery-alert-variant-outline' : pct >= 95 ? 'mdi-battery' : `mdi-battery-${Math.max(10, Math.round(pct / 10) * 10)}`);
-const batteryLevel = (pct) => (pct <= 15 ? 'empty' : pct <= BATTERY_LOW ? 'low' : 'ok');
+const batteryLevel = (pct) => (pct <= BATTERY_LOW ? 'red' : pct <= BATTERY_OK ? 'yellow' : 'green');
 
 /** "87%" after a thermostat's name, orange or red when it's getting low. */
 function addBattery(el, id) {
@@ -1174,7 +1176,7 @@ function openBatteries() {
       wrap.appendChild(r);
     });
     const note = h('div', 'batt-note');
-    note.textContent = `Shown in orange at ${BATTERY_LOW}% or less, red at 15% or less.`;
+    note.textContent = `Green above ${BATTERY_OK}%, yellow ${BATTERY_LOW + 1}–${BATTERY_OK}%, red at ${BATTERY_LOW}% or less.`;
     wrap.appendChild(note);
     body.appendChild(wrap);
   });

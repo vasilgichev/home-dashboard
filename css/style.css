@@ -1423,8 +1423,6 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-batt { display: inline-flex; align-items: center; gap: 2px; margin-left: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; align-self: center; }
 .hs-batt[hidden] { display: none; }
 .hs-batt i { font-size: 16px; color: #30D158; }
-.hs-batt.low { color: #FF9F0A; } .hs-batt.low i { color: #FF9F0A; }
-.hs-batt.empty { background: #FF453A; color: #fff; } .hs-batt.empty i { color: #fff; }
 .hs-unit { position: relative; }
 .hs-lowbatt { position: absolute; top: 4px; right: 6px; display: inline-flex; align-items: center; gap: 1px; padding: 1px 5px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); font-size: 10px; font-weight: 700; color: #FF9F0A; pointer-events: none; }
 .hs-lowbatt i { font-size: 12px; }
@@ -1436,8 +1434,6 @@ button.ap-cell.busy { opacity: 0.4; }
 .batt-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
 .batt-bar span { display: block; height: 100%; background: #30D158; border-radius: 3px; }
 .batt-row b { text-align: right; font-variant-numeric: tabular-nums; }
-.batt-row.low i, .batt-row.low b { color: #FF9F0A; } .batt-row.low .batt-bar span { background: #FF9F0A; }
-.batt-row.empty i, .batt-row.empty b { color: #FF453A; } .batt-row.empty .batt-bar span { background: #FF453A; }
 .batt-note { margin-top: 4px; font-size: 13px; color: var(--text-3); text-align: center; }
 .hs-head small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--text-2); }
 .hs-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--hs-cols, 4), minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 8px; }
@@ -1519,7 +1515,13 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-member .hs-bat { font-size: 10px; line-height: 1.1; }
 .hs-member .hs-bat i { display: none; }
 .hs-member span { letter-spacing: -0.01em; }
-.hs-bat.low { color: #FF9F0A; opacity: 1; }
-.hs-bat.empty { color: #FF453A; opacity: 1; }
-.hs-unit.heating .hs-bat.ok { color: rgba(255, 255, 255, 0.8); }
-.hs-unit.heating .hs-bat.low { color: #fff; }
+
+/* Battery colours: green / yellow / red (on a dark pill so they read on orange cells too). */
+.hs-bat { opacity: 1; padding: 0 4px; border-radius: 6px; background: rgba(0, 0, 0, 0.28); }
+.hs-bat.green, .hs-batt.green, .hs-batt.green i, .batt-row.green i, .batt-row.green b { color: #30D158; }
+.hs-bat.yellow, .hs-batt.yellow, .hs-batt.yellow i, .batt-row.yellow i, .batt-row.yellow b { color: #FFD60A; }
+.hs-bat.red, .hs-batt.red, .hs-batt.red i, .batt-row.red i, .batt-row.red b { color: #FF453A; }
+.batt-row.green .batt-bar span { background: #30D158; }
+.batt-row.yellow .batt-bar span { background: #FFD60A; }
+.batt-row.red .batt-bar span { background: #FF453A; }
+.hs-batt { background: rgba(0, 0, 0, 0.28); }
