@@ -1025,6 +1025,11 @@ button {
 .mt-btn.big { width: calc(var(--cell) * 0.32); height: calc(var(--cell) * 0.32); font-size: calc(var(--cell) * 0.2); background: rgba(255, 255, 255, 0.9); color: #1c1c1e; text-shadow: none; }
 .mt-btn:active { transform: scale(0.9); }
 .mt-btn[hidden] { visibility: hidden; display: grid; }
+.mt-repeat { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 3px 10px 3px 7px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text-2); background: rgba(255, 255, 255, 0.12); }
+.mt-repeat i { font-size: 17px; }
+.mt-repeat.on { color: #fff; background: #FF2D55; }
+.mt-repeat[hidden] { display: none; }
+.mt-repeat:active { transform: scale(0.94); }
 .music-tile.playing { background:
     linear-gradient(165deg, color-mix(in srgb, #FF2D55 38%, transparent) 0%, color-mix(in srgb, #FF2D55 12%, transparent) 85%),
     linear-gradient(150deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 42%, rgba(255, 255, 255, 0.12) 100%); }
@@ -1079,6 +1084,8 @@ button {
 .mu-btn.big:disabled { opacity: 0.4; }
 .mu-btn[hidden] { display: none; }
 .mu-btn:active { transform: scale(0.92); }
+.mu-btn.repeat { width: 40px; height: 40px; font-size: 22px; margin-left: 6px; color: var(--text-2); }
+.mu-btn.repeat.on { color: #fff; background: #FF2D55; }
 .mu-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
 .mu-lib-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .mu-btn.back { width: 34px; height: 34px; font-size: 24px; background: rgba(255, 255, 255, 0.14); }

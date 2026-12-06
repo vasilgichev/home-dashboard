@@ -278,6 +278,28 @@ function transport(id, service) {
   }
 }
 
+/** A speaker's repeat setting ('off' | 'all' | 'one'), or null when it can't repeat. */
+function repeatOf(id) {
+  if (!id || id === IPAD) return null;
+  const a = ctx.state(id)?.attributes || {};
+  return a.repeat ?? (a.supported_features & 262144 ? 'off' : null); // 262144: can set repeat
+}
+
+/** Repeat the current song, or stop repeating. */
+function toggleRepeat(id) {
+  if (repeatOf(id) == null) return;
+  ctx.call('media_player', 'repeat_set', { entity_id: id, repeat: repeatOf(id) === 'one' ? 'off' : 'one' });
+}
+
+/** The repeat button's look: highlighted while the song repeats. */
+function paintRepeat(b, id) {
+  const r = repeatOf(id);
+  b.hidden = r == null;
+  b.classList.toggle('on', r === 'one' || r === 'all');
+  b.querySelector('i').className = `mdi ${r === 'all' ? 'mdi-repeat' : 'mdi-repeat-once'}`;
+  b.setAttribute('aria-pressed', String(r === 'one'));
+}
+
 /* ---------------- the Home tile ---------------- */
 
 export function musicTile() {
@@ -286,7 +308,8 @@ export function musicTile() {
   el.innerHTML = `
     <div class="mt-main">
       <div class="mt-art"><i class="mdi mdi-music"></i><div class="eq"><span></span><span></span><span></span><span></span></div></div>
-      <div class="mt-text"><div class="mt-title"></div><div class="mt-sub"></div></div>
+      <div class="mt-text"><div class="mt-title"></div><div class="mt-sub"></div>
+        <button class="mt-repeat" aria-label="Repeat this song" hidden><i class="mdi mdi-repeat-once"></i><span>Repeat</span></button></div>
     </div>
     <div class="mt-controls">
       <button class="mt-btn" data-s="media_previous_track" aria-label="Previous"><i class="mdi mdi-skip-previous"></i></button>
@@ -299,6 +322,10 @@ export function musicTile() {
     if (!id) { openMusic(); return; }
     transport(id, b.dataset.s);
   }));
+  el.querySelector('.mt-repeat').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    toggleRepeat(nowPlaying());
+  });
   ctx.bindPress(el, { onTap: () => openMusic(), onLong: () => openMusic() });
   tiles.add(el);
   paintTile(el);
@@ -317,6 +344,7 @@ function paintTile(el) {
   el.querySelector('.mt-sub').textContent = i.sub;
   el.querySelector('[data-s="media_play_pause"] i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
   el.querySelectorAll('.mt-btn:not(.big)').forEach((b) => { b.hidden = id === IPAD || !id; });
+  paintRepeat(el.querySelector('.mt-repeat'), id);
 }
 
 /* ---------------- the Music panel ---------------- */
@@ -383,7 +411,8 @@ function buildPanel(body) {
   const prev = btn('mdi-skip-previous', 'Previous', () => transport(leader(), 'media_previous_track'));
   const play = btn('mdi-play', 'Play or pause', () => transport(leader(), 'media_play_pause'), 'big');
   const next = btn('mdi-skip-next', 'Next', () => transport(leader(), 'media_next_track'));
-  tr.append(prev, play, next);
+  const rep = btn('mdi-repeat-once', 'Repeat this song', () => { toggleRepeat(leader()); }, 'repeat');
+  tr.append(prev, play, next, rep);
 
   /* ----- which speakers are in use ----- */
   const leader = () => (target === IPAD ? IPAD : leaderOf(ctx.state(target) || { entity_id: target, attributes: {} }));
@@ -791,6 +820,7 @@ function buildPanel(body) {
     play.querySelector('i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
     play.disabled = idle;
     prev.hidden = next.hidden = id === IPAD;
+    paintRepeat(rep, idle ? null : id);
     paintSpeakers();
   };
 
