@@ -114,7 +114,7 @@ const ENTITIES = [
   e('sensor.lg_washer_total', '228', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
   e('remote.lr_tv', 'on', { friendly_name: 'Living room TV', current_activity: 'com.netflix.ninja', activity_list: [] }, 'living_room'),
   e('media_player.lr_tv_cast', 'playing', { friendly_name: 'Living room TV', app_name: 'Netflix', media_title: 'The Crown', media_series_title: 'Season 6' }, 'living_room'),
-  e('remote.vikis_tv', 'off', { friendly_name: 'Viki’s TV', current_activity: '', activity_list: [] }, 'bedroom'),
+  e('remote.vikis_tv', 'on', { friendly_name: 'Viki’s TV', current_activity: 'com.google.android.apps.tv.launcherx', activity_list: [] }, 'bedroom'),
   e('media_player.vikis_tv_cast', 'off', { friendly_name: 'Viki’s TV' }, 'bedroom'),
   e('sensor.deco_wan', '151.0.0.10', { friendly_name: 'WAN IPv4 Address' }, null),
   e('sensor.deco_type', 'pppoe', { friendly_name: 'Connection Type' }, null),

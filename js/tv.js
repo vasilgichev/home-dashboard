@@ -52,7 +52,8 @@ function describe(t) {
   if (!on) return { on: false, text: 'Off', detail: '' };
   const app = appName(r?.attributes.current_activity) || p?.attributes.app_name || '';
   const title = p && ['playing', 'paused'].includes(p.state) ? [p.attributes.media_title, p.attributes.media_artist || p.attributes.media_series_title].filter(Boolean).join(' · ') : '';
-  return { on: true, text: app && !['Home', 'Systemui'].includes(app) ? app : 'On', detail: title, paused: p?.state === 'paused' };
+  const text = app === 'Home' ? 'Home screen' : app && app !== 'Systemui' ? app : 'On';
+  return { on: true, text, detail: title, paused: p?.state === 'paused' };
 }
 
 export function tvsEnabled() {
@@ -189,7 +190,7 @@ function paint(el) {
     anyOn ||= d.on;
     c.classList.toggle('on', d.on);
     c.querySelector('.tv-app').textContent = d.on && d.text !== 'On' ? d.text : '';
-    c.querySelector('.tv-state').textContent = d.on ? (d.detail || (d.text === 'On' ? 'On' : 'Watching')) : 'Off';
+    c.querySelector('.tv-state').textContent = d.on ? (d.detail || (['On', 'Home screen'].includes(d.text) ? 'On' : 'Watching')) : 'Off';
     c.title = `${t.name}: ${d.on ? [d.text, d.detail].filter(Boolean).join(' – ') : 'off'}`;
   });
   el.classList.toggle('active', anyOn);
