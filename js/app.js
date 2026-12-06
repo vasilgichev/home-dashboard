@@ -1354,7 +1354,7 @@ function stationIcon() {
       : /sun|clear/.test(trend) ? (night ? 'weather-night' : 'weather-sunny') : null;
 }
 
-/** Next sunrise and sunset, soonest first: [{ icon, label, time }]. */
+/** Next sunrise, then next sunset: [{ icon, label, time }]. */
 function sunTimes() {
   const fmt = (iso) => {
     const d = new Date(iso);
@@ -1362,7 +1362,6 @@ function sunTimes() {
   };
   return [[state('sensor.sun_next_rising'), 'mdi-weather-sunset-up', 'Sunrise'], [state('sensor.sun_next_setting'), 'mdi-weather-sunset-down', 'Sunset']]
     .filter(([e]) => e && fmt(e.state))
-    .sort((a, b) => Date.parse(a[0].state) - Date.parse(b[0].state))
     .map(([e, icon, label]) => ({ icon, label, time: fmt(e.state) }));
 }
 const sunHtml = () => sunTimes().map((x) => `<span title="${x.label}"><i class="mdi ${x.icon}"></i> ${x.time}</span>`).join('');
