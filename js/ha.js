@@ -283,6 +283,8 @@ export class HAConnection extends EventTarget {
   }
   /** A to-do list's items: { items: [{ uid, summary, status }] }. */
   todoItems(entityId) { return this.send({ type: 'todo/item/list', entity_id: entityId }); }
+  /** A live HLS stream for a camera: { url: '/api/hls/<token>/master_playlist.m3u8' }. */
+  cameraStream(entityId) { return this.send({ type: 'camera/stream', entity_id: entityId, format: 'hls' }); }
   /**
    * A message that answers with a stream of events (e.g. camera/webrtc/offer).
    * Resolves once Home Assistant accepts it, to a function that stops the stream.

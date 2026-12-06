@@ -440,7 +440,7 @@ function mediaControls(body, e) {
   return paint;
 }
 
-/** A camera, opened: live video (WebRTC through Home Assistant's go2rtc), and
+/** A camera, opened: live video (HLS on Safari, else WebRTC through Home Assistant's go2rtc), and
  * until it plays, or if it can't, a still picture refreshed every 2 seconds. */
 function cameraControls(body, e, sheetParts) {
   sheetParts.sheet.classList.add('wide');
@@ -544,39 +544,67 @@ function cameraControls(body, e, sheetParts) {
     waitFor(8000, () => fallback('webrtc gave no picture in 8 s'));
   };
 
-  // (No HLS: Home Assistant's HLS converter trips over some cameras' timestamps and marks
-  // the camera unavailable each time it restarts.)
+  // HLS (Safari plays it itself): a few seconds behind, but buffered, so a camera that sends
+  // in bursts still plays evenly. WebRTC is instant but shows every hiccup.
+  const hls = async () => {
+    if (!video.canPlayType('application/vnd.apple.mpegurl')) throw new Error('no HLS here');
+    way = 'hls';
+    const r = await ctx.stream(e.entity_id);
+    if (closed) return;
+    if (!r?.url) throw new Error('no stream address');
+    video.srcObject = null;
+    video.src = ctx.url(r.url);
+    video.play().catch(() => {});
+    waitFor(20000, () => fallback('hls gave no picture in 20 s'));
+  };
 
-  // 2. Snapshots every 2 s.
+  // Order: HLS, then WebRTC, then snapshots every 2 s.
+  const order = [hls, webrtc];
+  const next = () => {
+    const step = order.shift();
+    if (!step) {
+      way = 'stills';
+      stills();
+      return;
+    }
+    step().catch((err) => fallback(`${step.name}: ${err.message || err}`));
+  };
   const fallback = (why) => {
     if (closed) return;
     ctx.report?.(`camera ${e.entity_id}: ${why}`);
     clearTimeout(watchdog);
     wrap.classList.remove('playing');
+    way = '';
     endRtc();
     video.srcObject = null;
-    way = 'stills';
-    stills();
+    video.removeAttribute('src');
     badge.title = why;
+    next();
   };
   video.addEventListener('playing', () => {
     ctx.report?.(`camera ${e.entity_id}: live (${way})`);
     // How smooth it is, for the log: frames, freezes and lost packets after 20 s.
     const statsAt = (secs) => setTimeout(async () => {
-      if (closed || !pc) return;
+      if (closed) return;
+      const q = video.getVideoPlaybackQuality?.();
+      const base = `camera ${e.entity_id}: ${secs} s ${way} shown=${q?.totalVideoFrames ?? '?'} dropped=${q?.droppedVideoFrames ?? '?'} stalls=${waits} behind=${video.buffered.length ? (video.buffered.end(video.buffered.length - 1) - video.currentTime).toFixed(1) : '?'}s`;
+      if (!pc) { ctx.report?.(base); return; }
       try {
         const stats = await pc.getStats();
         stats.forEach((r) => {
           if (r.type !== 'inbound-rtp' || r.kind !== 'video') return;
           const codec = stats.get(r.codecId)?.mimeType || '?';
-          ctx.report?.(`camera ${e.entity_id}: ${secs} s stats buffer=${pc.getReceivers()[0]?.jitterBufferTarget ?? 'n/a'}/${r.jitterBufferDelay && r.jitterBufferEmittedCount ? Math.round((1000 * r.jitterBufferDelay) / r.jitterBufferEmittedCount) : '?'}ms fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} dropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} recv=${r.packetsReceived} jitter=${r.jitter} nacks=${r.nackCount ?? '?'} plis=${r.pliCount ?? '?'} ${r.frameWidth}x${r.frameHeight} ${codec} decoder=${r.decoderImplementation ?? '?'} keyframes=${r.keyFramesDecoded ?? '?'}`);
+          ctx.report?.(`${base} fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} rtpDropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} jitter=${r.jitter} ${r.frameWidth}x${r.frameHeight} ${codec}`);
         });
       } catch { /* ignore */ }
     }, secs * 1000);
     statsAt(20);
     statsAt(60);
   }, { once: true });
-  webrtc().catch((err) => fallback(err.message || String(err)));
+  video.addEventListener('error', () => { if (way === 'hls') fallback(`hls: video error ${video.error?.code || ''}`); });
+  let waits = 0;
+  video.addEventListener('waiting', () => { if (wrap.classList.contains('playing')) waits++; });
+  next();
 
   return {
     update: () => {},
