@@ -1342,24 +1342,30 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-unit.dim .hs-temp { color: var(--text-3); }
 .hs-unit.pending .hs-temp { opacity: 0.75; }
 .hs-name { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hs-ctl { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; }
-.hs-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 18px; color: var(--text-2); }
-.hs-btn:active { background: rgba(255, 255, 255, 0.25); color: #fff; }
-.hs-btn:disabled { visibility: hidden; }
-.hs-unit.heating .hs-btn { color: rgba(255, 255, 255, 0.9); }
-.hs-temp { min-width: 0; font-size: calc(var(--cell) * 0.19); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hs-ctl { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+.hs-pill { flex: none; display: flex; border-radius: 999px; background: rgba(0, 0, 0, 0.16); }
+.hs-unit:not(.half):not([data-wide]) .hs-pill { margin-top: 4px; }
+.hs-btn { flex: none; display: grid; place-items: center; width: 32px; height: 26px; border-radius: 999px; font-size: 16px; color: rgba(255, 255, 255, 0.85); }
+.hs-btn + .hs-btn { border-left: 1px solid rgba(255, 255, 255, 0.15); border-radius: 0 999px 999px 0; }
+.hs-btn:first-child { border-radius: 999px 0 0 999px; }
+.hs-btn:active { background: rgba(255, 255, 255, 0.3); color: #fff; }
+.hs-unit.dim .hs-pill, .hs-btn:disabled { visibility: hidden; }
+.hs-temp { flex: none; font-size: calc(var(--cell) * 0.19); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hs-cell.reading .hs-temp { font-size: calc(var(--cell) * 0.19); }
 .hs-now { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; min-height: 1.2em; }
 .hs-unit.heating .hs-now { color: rgba(255, 255, 255, 0.9); }
-/* Bedroom + bathroom: two halves, name and reading on one line. */
-.hs-unit.half { flex-direction: column; gap: 0; padding: 2px 4px; }
+/* Bedroom + bathroom: two halves; name and reading on one line, then the number and its pill. */
+.hs-unit.half { gap: 2px; padding: 3px 4px; }
 .hs-unit.half .hs-temp { font-size: calc(var(--cell) * 0.15); }
-.hs-unit.half .hs-btn { width: 26px; height: 26px; font-size: 16px; }
+.hs-unit.half .hs-ctl { gap: 6px; }
+.hs-unit.half .hs-btn { width: 26px; height: 22px; font-size: 14px; }
 .hs-unit.half .hs-now { display: none; }
 .hs-unit.half .hs-name::after { content: attr(data-now); font-weight: 500; color: var(--text-2); }
+.hs-unit.half.heating .hs-name::after { color: rgba(255, 255, 255, 0.85); }
 /* Living Area: double width, each thermostat's reading underneath. */
 .hs-unit[data-wide] .hs-temp { font-size: calc(var(--cell) * 0.24); }
-.hs-unit[data-wide] .hs-btn { width: 36px; height: 36px; font-size: 22px; }
+.hs-unit[data-wide] .hs-ctl { gap: 14px; }
+.hs-unit[data-wide] .hs-btn { width: 38px; height: 30px; font-size: 18px; }
 .hs-members { display: flex; justify-content: center; gap: 6px; width: 100%; margin-top: 2px; }
 .hs-member { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 3px 2px; border-radius: 10px; background: rgba(0, 0, 0, 0.12); }
 .hs-member span { max-width: 100%; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

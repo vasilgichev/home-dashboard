@@ -1006,10 +1006,12 @@ function heatUnit(e, { wide, half }) {
   u.dataset.kind = 'heatcell';
   u.dataset.entity = id;
   if (wide) u.dataset.wide = '1';
-  u.innerHTML = `<div class="hs-name"></div>
-    <div class="hs-ctl"><button class="hs-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-minus"></i></button>
-      <div class="hs-temp"></div><button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-plus"></i></button></div>
-    ${wide ? '<div class="hs-members"></div>' : '<div class="hs-now"></div>'}`;
+  // The temperature stands alone; − and + sit together in a pill beside or under it.
+  const pill = '<div class="hs-pill"><button class="hs-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-minus"></i></button>'
+    + '<button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-plus"></i></button></div>';
+  u.innerHTML = wide || half
+    ? `<div class="hs-name"></div><div class="hs-ctl"><div class="hs-temp"></div>${pill}</div>${wide ? '<div class="hs-members"></div>' : '<div class="hs-now"></div>'}`
+    : `<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>${pill}`;
   u.querySelectorAll('.hs-btn').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     stepTarget(u, id, Number(b.dataset.dir));
