@@ -1297,3 +1297,28 @@ button.ap-cell.busy { opacity: 0.4; }
 .tv-remote.off .tv-pad, .tv-remote.off .tv-apps { opacity: 0.35; pointer-events: none; }
 /* A TV without Android TV Remote yet: only power works (through its Cast player). */
 .tv-remote.no-remote .tv-pad, .tv-remote.no-remote .tv-apps { display: none; }
+
+/* ---------------- Network tile and panel ---------------- */
+.net-tile.up .t-icon { color: #30D158; }
+.net-panel { display: flex; flex-direction: column; gap: 14px; }
+.net-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); text-align: left; }
+.net-row > div { flex: 1; min-width: 0; }
+.net-title { font-size: 17px; font-weight: 600; }
+.net-sub { font-size: 14px; color: var(--text-2); }
+.net-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: #8E8E93; }
+.net-inet.online .net-dot { background: #30D158; box-shadow: 0 0 10px #30D158; }
+.net-inet.offline .net-dot { background: #FF9F0A; box-shadow: 0 0 10px #FF9F0A; }
+.net-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.net-stats > div { display: flex; flex-direction: column; align-items: center; padding: 12px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); }
+.net-stats > div[hidden] { display: none; }
+.net-stats i { font-size: 22px; color: var(--text-2); }
+.net-stats b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.net-stats span { font-size: 12px; color: var(--text-2); }
+.net-guest > i { font-size: 26px; }
+.net-guest[hidden] { display: none; }
+.net-guest.busy { opacity: 0.5; }
+.net-switch { flex: none; position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(255, 255, 255, 0.2); transition: background 0.25s; }
+.net-switch span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); transition: transform 0.25s; }
+.net-guest.on .net-switch { background: #30D158; }
+.net-guest.on .net-switch span { transform: translateX(20px); }
+.net-router { font-size: 13px; color: var(--text-3); text-align: center; }

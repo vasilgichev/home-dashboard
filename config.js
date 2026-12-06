@@ -193,6 +193,21 @@ window.DASHBOARD_CONFIG = {
     { name: 'Viki’s TV', short: 'Viki', remote: 'remote.vikis_tv', player: 'media_player.vikis_tv_cast' },
   ],
 
+  // Network tile on the home face, from the TP-Link Deco (TP-Link Router integration).
+  // guest = the Guest Wi-Fi switches, turned on and off together.
+  network: {
+    internet: 'sensor.tp_link_router_wan_ipv4_address',
+    connection: 'sensor.tp_link_router_connection_type',
+    clients: 'sensor.tp_link_router_total_clients',
+    wifi: 'sensor.tp_link_router_total_main_wifi_clients',
+    wired: 'sensor.tp_link_router_total_wired_clients',
+    iot: 'sensor.tp_link_router_total_iot_clients',
+    guests: 'sensor.tp_link_router_total_guest_wifi_clients',
+    cpu: 'sensor.tp_link_router_cpu_used',
+    memory: 'sensor.tp_link_router_memory_used',
+    guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
+  },
+
   // Health face: Apple Health numbers sent by the Home Assistant app on the iPhone
   // (Settings › Companion App › Labs › Apple Health). kind: steps (with a daily goal),
   // weight (30-day chart) or heart (today's chart).

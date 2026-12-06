@@ -4,12 +4,13 @@
 // Pass on this file's "?v=" (see index.html) so every module updates together.
 const v = new URL(import.meta.url).search;
 const { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } = await import(`./ha.js${v}`);
-const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE, DEMO_MUSIC, DEMO_APPLIANCES, DEMO_HEALTH, DEMO_TVS } = await import(`./demo.js${v}`);
+const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE, DEMO_MUSIC, DEMO_APPLIANCES, DEMO_HEALTH, DEMO_TVS, DEMO_NETWORK } = await import(`./demo.js${v}`);
 const M = await import(`./model.js${v}`);
 const { initSheet, openSheet, closeSheet, updateSheet, openPanel } = await import(`./sheet.js${v}`);
 const { WALLPAPERS, wallpaperCss, isLightWallpaper } = await import(`./wallpaper.js${v}`);
 const { initMusic, musicTile, musicEnabled, musicStateChanged } = await import(`./music.js${v}`);
 const { initAppliances, appliancesTile, appliancesEnabled, appliancesStateChanged } = await import(`./appliances.js${v}`);
+const { initNetwork, networkTile, networkEnabled, networkStateChanged } = await import(`./network.js${v}`);
 const { initTVs, tvTile, tvsEnabled, tvStateChanged } = await import(`./tv.js${v}`);
 const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
 
@@ -29,6 +30,7 @@ const config = {
   music: null,
   appliances: [],
   tvs: [],
+  network: null,
   health: [],
   favorites: [],
   primaryThermostat: null,
@@ -945,7 +947,7 @@ function primaryThermostat() {
 function homeTiles() {
   if (config.homeShows === 'heating') {
     const heating = categoryTiles('climate').filter((el) => el.matches('.thermo, .th-stack'));
-    if (heating.length) return [...heating, ...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : [])];
+    if (heating.length) return [...heating, ...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : []), ...(networkEnabled() ? [networkTile()] : [])];
   }
   const out = [];
   const thermo = primaryThermostat();
@@ -1210,6 +1212,7 @@ function onStateChanged(event) {
   appliancesStateChanged(id);
   healthStateChanged(id);
   tvStateChanged(id);
+  networkStateChanged(id);
   queueRefresh();
 }
 
@@ -1545,6 +1548,7 @@ async function start() {
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
   initAppliances({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
+  initNetwork({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
   initTVs({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
   initHealth({ config, state, history: (ids, start) => store.conn.history(ids, start) });
   $('#rooms-btn').addEventListener('click', openRooms);
@@ -1576,6 +1580,7 @@ async function start() {
       config.appliances = DEMO_APPLIANCES;
       config.health = DEMO_HEALTH;
       config.tvs = DEMO_TVS;
+      config.network = DEMO_NETWORK;
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);
