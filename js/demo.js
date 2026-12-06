@@ -110,6 +110,10 @@ const ENTITIES = [
   e('sensor.lg_washer_status', 'running', { friendly_name: 'Washer status' }, null),
   e('sensor.lg_washer_remaining', new Date(Date.now() + 108 * 60000).toISOString(), { friendly_name: 'Washer remaining', device_class: 'timestamp' }, null), // LG gives the end time
   e('sensor.lg_washer_total', '228', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
+  e('remote.lr_tv', 'on', { friendly_name: 'Living room TV', current_activity: 'com.netflix.ninja', activity_list: [] }, 'living_room'),
+  e('media_player.lr_tv_cast', 'playing', { friendly_name: 'Living room TV', app_name: 'Netflix', media_title: 'The Crown', media_series_title: 'Season 6' }, 'living_room'),
+  e('remote.vikis_tv', 'off', { friendly_name: 'Viki’s TV', current_activity: '', activity_list: [] }, 'bedroom'),
+  e('media_player.vikis_tv_cast', 'off', { friendly_name: 'Viki’s TV' }, 'bedroom'),
   e('sensor.phone_health_steps', '6420', { friendly_name: 'Phone Health Steps', unit_of_measurement: 'steps', state_class: 'total_increasing' }, null),
   e('sensor.phone_weight', '78.4', { friendly_name: 'Phone Weight', unit_of_measurement: 'kg', device_class: 'weight' }, null),
   e('sensor.phone_heart_rate', '68', { friendly_name: 'Phone Heart Rate', unit_of_measurement: 'bpm' }, null),
@@ -151,6 +155,11 @@ export const DEMO_APPLIANCES = [
   { name: 'Miele Washer', short: 'Miele', kind: 'washer', status: 'sensor.miele_washer' },
   { name: 'Coffee Machine', short: 'Coffee', kind: 'coffee', status: 'sensor.coffee', notice: 'binary_sensor.coffee_notice', power: 'switch.coffee_power' },
   { name: 'Miele Dryer', short: 'Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
+];
+
+export const DEMO_TVS = [
+  { name: 'Living Room TV', short: 'Living Room', remote: 'remote.lr_tv', player: 'media_player.lr_tv_cast', volume: 'media_player.living_room_speaker', volumeName: 'Sonos' },
+  { name: 'Viki’s TV', short: 'Viki', remote: 'remote.vikis_tv', player: 'media_player.vikis_tv_cast' },
 ];
 
 export const DEMO_HEALTH = [
@@ -330,6 +339,9 @@ export class DemoConnection extends EventTarget {
       case 'media_player.turn_on': return this.set(id, 'idle');
       case 'media_player.turn_off': return this.set(id, 'off');
       case 'media_player.volume_set': return this.set(id, null, { volume_level: data.volume_level });
+      case 'media_player.volume_mute': return this.set(id, null, { is_volume_muted: data.is_volume_muted });
+      case 'remote.turn_on': return this.set(id, 'on', data.activity ? { current_activity: data.activity } : {});
+      case 'remote.turn_off': return this.set(id, 'off', { current_activity: '' });
       case 'media_player.media_next_track':
       case 'media_player.media_previous_track': return this.set(id, 'playing', { media_title: a.media_title === 'Weightless' ? 'Electra' : 'Weightless' });
       case 'scene.turn_on': return this.runScene(id);

@@ -185,6 +185,14 @@ window.DASHBOARD_CONFIG = {
   areaOrder: [],
 
   // Entities and rooms you never want to see.
+  // TVs tile on the home face, with a remote panel. remote = the Android TV Remote entity
+  // (power, keys, apps); player = its Google Cast player (what's playing); volume = a
+  // soundbar to turn up and down instead of the TV's own volume.
+  tvs: [
+    { name: 'Living Room TV', short: 'Living Room', remote: 'remote.living_room_tv', player: 'media_player.living_room_tv', volume: 'media_player.sonos_living_room', volumeName: 'Sonos' },
+    { name: 'Viki’s TV', short: 'Viki', remote: 'remote.vikis_tv', player: 'media_player.vikis_tv_cast' },
+  ],
+
   // Health face: Apple Health numbers sent by the Home Assistant app on the iPhone
   // (Settings › Companion App › Labs › Apple Health). kind: steps (with a daily goal),
   // weight (30-day chart) or heart (today's chart).
