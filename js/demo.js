@@ -123,9 +123,7 @@ const ENTITIES = [
   e('sensor.deco_wired', '11', { friendly_name: 'Wired clients' }, null),
   e('sensor.deco_iot', '9', { friendly_name: 'IoT clients' }, null),
   e('sensor.deco_guests', '0', { friendly_name: 'Guest wifi clients' }, null),
-  e('sensor.speedtest_dl', '486.3', { friendly_name: 'Speedtest Download', unit_of_measurement: 'Mbit/s' }, null),
-  e('sensor.speedtest_ul', '212.8', { friendly_name: 'Speedtest Upload', unit_of_measurement: 'Mbit/s' }, null),
-  e('sensor.speedtest_ping', '7', { friendly_name: 'Speedtest Ping', unit_of_measurement: 'ms' }, null),
+  e('sensor.fast_com_download', '742.6', { friendly_name: 'Fast.com Download', unit_of_measurement: 'Mbit/s' }, null),
   e('sensor.deco_cpu', '4', { friendly_name: 'CPU used', unit_of_measurement: '%' }, null),
   e('sensor.deco_mem', '54', { friendly_name: 'Memory used', unit_of_measurement: '%' }, null),
   e('switch.guest_wifi_2_4g', 'off', { friendly_name: 'Guest WIFI 2.4G' }, null),
@@ -184,7 +182,7 @@ export const DEMO_NETWORK = {
   wifi: 'sensor.deco_wifi', wired: 'sensor.deco_wired', iot: 'sensor.deco_iot', guests: 'sensor.deco_guests',
   cpu: 'sensor.deco_cpu', memory: 'sensor.deco_mem',
   guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
-  download: 'sensor.speedtest_dl', upload: 'sensor.speedtest_ul', ping: 'sensor.speedtest_ping',
+  download: 'sensor.fast_com_download',
 };
 
 export const DEMO_HEALTH = [

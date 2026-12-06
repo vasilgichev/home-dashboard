@@ -1376,8 +1376,8 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-unit.heating .hs-unit.chip .hs-name, .hs-unit.chip.heating .hs-name, .hs-unit.chip.heating .hs-temp { color: rgba(255, 255, 255, 0.85); }
 
 /* Internet speed (Speedtest.net) in the Network panel. */
-.net-speed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.net-speed[hidden], .net-speed-note[hidden] { display: none; }
+.net-speed { display: grid; grid-template-columns: repeat(var(--speed-cols, 3), 1fr); gap: 10px; }
+.net-speed[hidden], .net-speed-note[hidden], .net-speed > [hidden] { display: none; }
 .net-speed > div { display: flex; flex-direction: column; align-items: center; padding: 12px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); }
 .net-speed i { font-size: 20px; color: #64D2FF; }
 .net-speed [data-s="upload"] i { color: #BF5AF2; }

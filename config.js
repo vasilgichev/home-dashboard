@@ -207,10 +207,9 @@ window.DASHBOARD_CONFIG = {
     cpu: 'sensor.tp_link_router_cpu_used',
     memory: 'sensor.tp_link_router_memory_used',
     guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
-    // Internet speed from the Speedtest.net integration (the Deco doesn't report it).
-    download: 'sensor.speedtest_download',
-    upload: 'sensor.speedtest_upload',
-    ping: 'sensor.speedtest_ping',
+    // Internet speed from the Fast.com integration (download only; the Deco doesn't report
+    // speed). Home Assistant's Speedtest.net only offers far-away servers, so it reads too low.
+    download: 'sensor.fast_com_download',
   },
 
   // Health face: Apple Health numbers sent by the Home Assistant app on the iPhone

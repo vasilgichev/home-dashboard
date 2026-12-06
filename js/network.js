@@ -10,7 +10,13 @@ const n = (id) => {
   const v = parseFloat(ctx.state(id)?.state);
   return Number.isFinite(v) ? Math.round(v) : null;
 };
-const cfg = () => ctx?.config.network || {};
+// A sensor setting may list several entities (e.g. Fast.com, then Speedtest): the first that exists is used.
+const pick = (v) => [].concat(v || []).find((id) => ctx.state(id)) || null;
+const cfg = () => {
+  const c = ctx?.config.network || {};
+  return { ...c, download: pick(c.download), upload: pick(c.upload), ping: pick(c.ping) };
+};
+const allIds = (c) => [c.download, c.upload, c.ping].flatMap((v) => [].concat(v || []));
 
 export function networkEnabled() {
   const c = cfg();
@@ -140,6 +146,9 @@ function paint(el) {
   el.querySelector('.net-speed').hidden = !hasSpeed;
   el.querySelector('.net-speed-note').hidden = !hasSpeed;
   if (hasSpeed) {
+    el.querySelector('[data-s="upload"]').hidden = !c.upload;
+    el.querySelector('[data-s="ping"]').hidden = !c.ping;
+    el.querySelector('.net-speed').style.setProperty('--speed-cols', 1 + !!c.upload + !!c.ping);
     el.querySelector('[data-s="download"] b').textContent = fmtSpeed(mbps(c.download));
     el.querySelector('[data-s="upload"] b').textContent = fmtSpeed(mbps(c.upload));
     const ping = parseFloat(ctx.state(c.ping)?.state);
@@ -147,7 +156,7 @@ function paint(el) {
     const at = Date.parse(ctx.state(c.download).last_updated);
     const when = Number.isFinite(at) ? new Date(at) : null;
     el.querySelector('.net-speed-note span').textContent = when
-      ? `Measured ${when.toDateString() === new Date().toDateString() ? 'at' : when.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by Speedtest.net`
+      ? `Measured ${when.toDateString() === new Date().toDateString() ? 'at' : when.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} by ${/fast/i.test(c.download) ? 'Fast.com' : 'Speedtest.net'}`
       : '';
   }
   for (const [k, id] of Object.entries({ wifi: c.wifi, wired: c.wired, iot: c.iot, guests: c.guests })) {
@@ -171,7 +180,7 @@ function paint(el) {
 export function networkStateChanged(id) {
   if (!ctx || !tiles.size) return;
   const c = cfg();
-  if ([c.internet, c.clients, c.wifi, c.wired, c.iot, c.guests, c.cpu, c.memory, c.connection, c.download, c.upload, c.ping, ...(c.guest || [])].includes(id)) tiles.forEach(paint);
+  if ([c.internet, c.clients, c.wifi, c.wired, c.iot, c.guests, c.cpu, c.memory, c.connection, ...allIds(ctx.config.network || {}), ...(c.guest || [])].includes(id)) tiles.forEach(paint);
 }
 
 export function initNetwork(context) {
