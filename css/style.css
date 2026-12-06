@@ -1324,22 +1324,45 @@ button.ap-cell.busy { opacity: 0.4; }
 .net-router { font-size: 13px; color: var(--text-3); text-align: center; }
 
 /* ---------------- Heating section (home face) ---------------- */
-.tile.heat-section { grid-column: span 3; grid-row: span 2; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 14px; cursor: default; }
+.tile.heat-section { grid-column: span 3; grid-row: span 2; display: flex; flex-direction: column; gap: 10px; padding: 14px; cursor: default; }
 .hs-head { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; font-size: 17px; font-weight: 700; }
 .hs-head i { color: var(--text-2); font-size: 18px; }
 .heat-section.active .hs-head i { color: #FF9F0A; }
 .hs-head small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--text-2); }
-.hs-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--hs-cols, 5), minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; }
-.hs-cell {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0;
-  padding: 6px 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.1); text-align: center;
-  transition: background 0.3s, transform 0.15s;
+.hs-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--hs-cols, 4), minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 8px; }
+.hs-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; border-radius: 16px; }
+.hs-cell.wide { grid-column: span 2; }
+.hs-unit, .hs-cell.reading {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.1); text-align: center; cursor: pointer;
+  transition: background 0.3s;
 }
-.hs-cell:not(:disabled):active { transform: scale(0.94); }
-.hs-cell:disabled { opacity: 1; cursor: default; }
-.hs-cell.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.85), rgba(255, 120, 10, 0.65)); box-shadow: 0 0 14px rgba(255, 159, 10, 0.35); }
-.hs-cell.dim .hs-temp { color: var(--text-3); }
+.hs-cell.reading { cursor: default; }
+.hs-unit.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.85), rgba(255, 120, 10, 0.65)); box-shadow: 0 0 14px rgba(255, 159, 10, 0.3); }
+.hs-unit.dim .hs-temp { color: var(--text-3); }
+.hs-unit.pending .hs-temp { opacity: 0.75; }
 .hs-name { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hs-temp { font-size: calc(var(--cell) * 0.2); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.hs-ctl { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; }
+.hs-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 18px; color: var(--text-2); }
+.hs-btn:active { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.hs-btn:disabled { visibility: hidden; }
+.hs-unit.heating .hs-btn { color: rgba(255, 255, 255, 0.9); }
+.hs-temp { min-width: 0; font-size: calc(var(--cell) * 0.19); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hs-cell.reading .hs-temp { font-size: calc(var(--cell) * 0.19); }
 .hs-now { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; min-height: 1.2em; }
-.hs-cell.heating .hs-now { color: rgba(255, 255, 255, 0.9); }
+.hs-unit.heating .hs-now { color: rgba(255, 255, 255, 0.9); }
+/* Bedroom + bathroom: two halves, name and reading on one line. */
+.hs-unit.half { flex-direction: column; gap: 0; padding: 2px 4px; }
+.hs-unit.half .hs-temp { font-size: calc(var(--cell) * 0.15); }
+.hs-unit.half .hs-btn { width: 26px; height: 26px; font-size: 16px; }
+.hs-unit.half .hs-now { display: none; }
+.hs-unit.half .hs-name::after { content: attr(data-now); font-weight: 500; color: var(--text-2); }
+/* Living Area: double width, each thermostat's reading underneath. */
+.hs-unit[data-wide] .hs-temp { font-size: calc(var(--cell) * 0.24); }
+.hs-unit[data-wide] .hs-btn { width: 36px; height: 36px; font-size: 22px; }
+.hs-members { display: flex; justify-content: center; gap: 6px; width: 100%; margin-top: 2px; }
+.hs-member { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 3px 2px; border-radius: 10px; background: rgba(0, 0, 0, 0.12); }
+.hs-member span { max-width: 100%; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-member b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.hs-member.heating b { color: #FFD60A; }
+.hs-unit.heating .hs-member span { color: rgba(255, 255, 255, 0.85); }

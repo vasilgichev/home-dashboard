@@ -944,7 +944,8 @@ function primaryThermostat() {
   return all.find((e) => e.state !== 'unavailable') || all[0] || null;
 }
 
-/** Every room with heating, in Climate-face order: [{ e }] thermostats, [{ area }] sensor-only rooms. */
+/** Every room with heating, in Climate-face order. Each entry is one cell of the Home face's
+ *  Heating section: [{ units: [thermostat, …companions] }] or [{ area }] for sensor-only rooms. */
 function heatingItems() {
   const list = categoryEntities('climate');
   const groupRank = (e) => (groupIds().indexOf(e.entity_id) + 1 || 999);
@@ -953,7 +954,7 @@ function heatingItems() {
   const lastRank = (e) => config.climateLast.indexOf(areaOfEntity(e.entity_id));
   const shown = thermos.filter((e) => !inStack.has(e.entity_id));
   const out = [];
-  const push = (e) => { out.push({ e }); if (isGroup(e.entity_id)) groupCompanions(e.entity_id).forEach((c) => out.push({ e: c })); };
+  const push = (e) => out.push({ units: [e, ...(isGroup(e.entity_id) ? groupCompanions(e.entity_id) : [])] });
   shown.filter((e) => lastRank(e) === -1).forEach(push);
   const covered = new Set(thermos.flatMap((e) => (isGroup(e.entity_id) ? groupMembers(e.entity_id) : [e])).map((e) => areaOfEntity(e.entity_id) || '__none'));
   climateSensorAreas().filter((a) => !covered.has(a)).forEach((area) => out.push({ area }));
@@ -963,57 +964,106 @@ function heatingItems() {
 
 const shortRoom = (name) => String(name || '').replace(/bedroom/i, 'Bed').replace(/bathroom/i, 'Bath');
 
-/** Home face: all the heating in one section, a small cell per room. Tap a room for its controls. */
+/**
+ * Home face: all the heating in one section. A cell per room with − / + for its temperature;
+ * a big room (thermostat group) is double width with each thermostat's reading; a room
+ * with a companion (bedroom + its bathroom) shares a cell, one half each. Tap a name for the full controls.
+ */
 function heatingSection() {
   const items = heatingItems();
   if (!items.length) return null;
   const el = h('div', 'tile glass heat-section');
   el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><small></small></div><div class="hs-grid"></div>';
   const grid = el.querySelector('.hs-grid');
-  grid.style.setProperty('--hs-cols', Math.max(3, Math.ceil(items.length / 2)));
-  items.forEach(({ e, area }) => {
-    const c = h('button', 'hs-cell', '<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>');
-    if (e) {
-      c.dataset.kind = 'heatcell';
-      c.dataset.entity = e.entity_id;
-      c.addEventListener('click', () => openSheet(e.entity_id));
-      track(e.entity_id, c);
-      paint(c);
-    } else {
+  let slots = 0;
+  items.forEach(({ units, area }) => {
+    const c = h('div', 'hs-cell');
+    if (area) {
+      c.classList.add('reading');
       c.dataset.kind = 'heatreading';
       c.dataset.area = area;
-      c.disabled = true;
+      c.innerHTML = '<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>';
       paintHeatReading(c);
+      slots += 1;
+    } else {
+      const wide = units.length === 1 && isGroup(units[0].entity_id) && !groupConfig(units[0].entity_id).small;
+      c.classList.toggle('wide', wide);
+      c.classList.toggle('pair', units.length > 1);
+      units.forEach((e) => c.appendChild(heatUnit(e, { wide, half: units.length > 1 })));
+      slots += wide ? 2 : 1;
     }
     grid.appendChild(c);
   });
+  grid.style.setProperty('--hs-cols', Math.max(3, Math.ceil(slots / 2)));
   paintHeatHead(el);
   return el;
 }
 
-function paintHeatCell(c, e) {
+/** One thermostat inside a cell: name, − target +, and what the room is now. */
+function heatUnit(e, { wide, half }) {
+  const id = e.entity_id;
+  const u = h('div', `hs-unit${half ? ' half' : ''}`);
+  u.dataset.kind = 'heatcell';
+  u.dataset.entity = id;
+  if (wide) u.dataset.wide = '1';
+  u.innerHTML = `<div class="hs-name"></div>
+    <div class="hs-ctl"><button class="hs-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-minus"></i></button>
+      <div class="hs-temp"></div><button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-plus"></i></button></div>
+    ${wide ? '<div class="hs-members"></div>' : '<div class="hs-now"></div>'}`;
+  u.querySelectorAll('.hs-btn').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    stepTarget(u, id, Number(b.dataset.dir));
+  }));
+  u.addEventListener('click', () => openSheet(id));
+  track(id, u);
+  paint(u);
+  return u;
+}
+
+/** − / +: change the target by one step, and send it once the taps stop. */
+function stepTarget(el, id, dir) {
+  const s = state(id);
+  if (!s || s.state === 'unavailable' || s.state === 'off' || s.attributes.temperature == null) { openSheet(id); return; }
+  const a = s.attributes;
+  const step = a.target_temp_step || (a.temperature_unit === '°F' || (a.max_temp || 0) > 50 ? 1 : 0.5);
+  if (el._pending != null && Date.now() - el._pendingAt > 5000) el._pending = null;
+  const base = el._pending ?? a.temperature;
+  el._pending = Math.round(Math.min(a.max_temp ?? 99, Math.max(a.min_temp ?? 0, base + step * dir)) * 10) / 10;
+  el._pendingAt = Date.now();
+  paint(el);
+  clearTimeout(el._sendTimer);
+  el._sendTimer = setTimeout(() => call('climate', 'set_temperature', { entity_id: id, temperature: el._pending }), 700);
+}
+
+function paintHeatCell(u, e) {
   if (!e) return;
   const a = e.attributes;
   const group = isGroup(e.entity_id);
   const down = e.state === 'unavailable';
   const off = e.state === 'off';
+  if (u._pending != null && (Date.now() - u._pendingAt > 5000 || a.temperature === u._pending)) u._pending = null;
+  const target = u._pending ?? a.temperature;
   const heating = !down && M.hvacAction(e) === 'heating';
-  c.classList.toggle('heating', heating);
-  c.classList.toggle('dim', down || off);
-  c.querySelector('.hs-name').textContent = shortRoom(thermostatTitle(e));
-  c.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
-    : group && a.mixed ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(a.temperature);
-  let now = '';
-  if (down) now = 'No response';
-  else if (group) {
-    const temps = groupMembers(e.entity_id).map((m) => m.attributes.current_temperature).filter((t) => t != null).map(Number);
-    if (temps.length) {
-      const lo = Math.min(...temps); const hi = Math.max(...temps);
-      now = lo === hi ? `${oneDecimal(lo)}°` : `${oneDecimal(lo)}–${oneDecimal(hi)}°`;
-    }
-  } else if (a.current_temperature != null) now = `${oneDecimal(a.current_temperature)}°`;
-  c.querySelector('.hs-now').textContent = now;
-  const sec = c.closest('.heat-section');
+  u.classList.toggle('heating', heating);
+  u.classList.toggle('dim', down || off);
+  u.classList.toggle('pending', u._pending != null);
+  u.querySelector('.hs-name').textContent = shortRoom(thermostatTitle(e));
+  u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
+    : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
+  u.querySelectorAll('.hs-btn').forEach((b) => { b.disabled = down || off; });
+  if (u.dataset.wide) {
+    u.querySelector('.hs-members').replaceChildren(...groupReadings(e.entity_id).map((m) => {
+      const col = h('div', `hs-member${m.heating ? ' heating' : ''}`, '<span></span><b></b>');
+      col.querySelector('span').textContent = m.name;
+      col.querySelector('b').textContent = m.temp;
+      return col;
+    }));
+  } else {
+    const now = down ? 'No response' : a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '';
+    u.querySelector('.hs-now').textContent = now;
+    u.querySelector('.hs-name').dataset.now = now ? ` · ${now}` : '';
+  }
+  const sec = u.closest('.heat-section');
   if (sec) paintHeatHead(sec);
 }
 
@@ -1028,7 +1078,7 @@ function paintHeatReading(c) {
 }
 
 function paintHeatHead(sec) {
-  const n = sec.querySelectorAll('.hs-cell.heating').length;
+  const n = sec.querySelectorAll('.hs-unit.heating').length;
   sec.querySelector('.hs-head small').textContent = n ? `${n} heating` : 'Not heating';
   sec.classList.toggle('active', n > 0);
 }
