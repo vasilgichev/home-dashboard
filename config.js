@@ -205,8 +205,8 @@ window.DASHBOARD_CONFIG = {
     'media_player.living_room',
     'media_player.vasils_macbook_pro',
     'light.coffee_system_light', // the coffee machine's cup light: only works while it's on
-    'media_player.kitchen_homepod_mini', // the bedroom HomePod's old Apple TV copy: use HomePod MB
-    'remote.kitchen_homepod_mini',
+    'media_player.homepod_mb_apple_tv', // the bedroom HomePod again, through the Apple TV integration: use HomePod MB
+    'remote.homepod_mb_apple_tv',
   ],
   hiddenAreas: [],
 
