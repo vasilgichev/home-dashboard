@@ -128,6 +128,12 @@ const ENTITIES = [
   e('sensor.internet_ping', '1.2', { friendly_name: 'Internet Ping', unit_of_measurement: 'ms' }, null),
   e('sensor.deco_cpu', '4', { friendly_name: 'CPU used', unit_of_measurement: '%' }, null),
   e('sensor.deco_mem', '54', { friendly_name: 'Memory used', unit_of_measurement: '%' }, null),
+  e('switch.wifi_2_4g', 'on', { friendly_name: 'WIFI 2.4G' }, null),
+  e('switch.wifi_5g', 'on', { friendly_name: 'WIFI 5G' }, null),
+  e('switch.wifi_6g', 'on', { friendly_name: 'WIFI 6G' }, null),
+  e('switch.iot_wifi_2_4g', 'unavailable', { friendly_name: 'IoT WIFI 2.4G' }, null),
+  e('switch.iot_wifi_5g', 'unavailable', { friendly_name: 'IoT WIFI 5G' }, null),
+  e('switch.iot_wifi_6g', 'unavailable', { friendly_name: 'IoT WIFI 6G' }, null),
   e('switch.guest_wifi_2_4g', 'off', { friendly_name: 'Guest WIFI 2.4G' }, null),
   e('switch.guest_wifi_5g', 'off', { friendly_name: 'Guest WIFI 5G' }, null),
   e('switch.guest_wifi_6g', 'off', { friendly_name: 'Guest WIFI 6G' }, null),
@@ -185,6 +191,11 @@ export const DEMO_NETWORK = {
   cpu: 'sensor.deco_cpu', memory: 'sensor.deco_mem',
   guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
   download: 'sensor.internet_download', upload: 'sensor.internet_upload', ping: 'sensor.internet_ping',
+  wifiNetworks: [
+    { name: 'Wi-Fi', icon: 'mdi-wifi', careful: true, clients: 'sensor.deco_wifi', switches: ['switch.wifi_2_4g', 'switch.wifi_5g', 'switch.wifi_6g'] },
+    { name: 'IoT Wi-Fi', icon: 'mdi-home-automation', clients: 'sensor.deco_iot', switches: ['switch.iot_wifi_2_4g', 'switch.iot_wifi_5g', 'switch.iot_wifi_6g'] },
+    { name: 'Guest Wi-Fi', icon: 'mdi-wifi-star', clients: 'sensor.deco_guests', switches: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'] },
+  ],
 };
 
 export const DEMO_HEALTH = [

@@ -1314,13 +1314,22 @@ button.ap-cell.busy { opacity: 0.4; }
 .net-stats i { font-size: 22px; color: var(--text-2); }
 .net-stats b { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .net-stats span { font-size: 12px; color: var(--text-2); }
-.net-guest > i { font-size: 26px; }
-.net-guest[hidden] { display: none; }
-.net-guest.busy { opacity: 0.5; }
+.net-wifi { display: flex; flex-direction: column; gap: 10px; }
+.net-net { display: flex; flex-direction: column; gap: 6px; padding: 0 0 8px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); }
+.net-net .net-row { background: none; }
+.net-master > i { font-size: 26px; }
+.net-master.busy, .net-bands button.busy { opacity: 0.5; }
+.net-master.unavailable { opacity: 0.55; }
+.net-master.unavailable .net-switch { visibility: hidden; }
+.net-master.armed .net-switch, .net-bands button.armed { box-shadow: 0 0 0 2px #FF9F0A; }
+.net-bands { display: flex; gap: 8px; padding: 0 16px; }
+.net-bands button { flex: 1; padding: 7px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); color: var(--text-2); font-size: 13px; font-weight: 600; }
+.net-bands button.on { background: #30D158; color: #fff; }
+.net-bands button:disabled { opacity: 0.4; }
 .net-switch { flex: none; position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(255, 255, 255, 0.2); transition: background 0.25s; }
 .net-switch span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); transition: transform 0.25s; }
-.net-guest.on .net-switch { background: #30D158; }
-.net-guest.on .net-switch span { transform: translateX(20px); }
+.net-master.on .net-switch { background: #30D158; }
+.net-master.on .net-switch span { transform: translateX(20px); }
 .net-router { font-size: 13px; color: var(--text-3); text-align: center; }
 
 /* ---------------- Heating section (home face) ---------------- */

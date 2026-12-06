@@ -1,6 +1,6 @@
 // Network tile on the home face, from the TP-Link Deco (TP-Link Router integration):
-// internet up or down and how many devices are online. Tap for the breakdown and the
-// Guest Wi-Fi switch (all bands on or off together).
+// internet up or down, speed, how many devices are online. Tap for the breakdown and the
+// Wi-Fi networks (main, IoT, guest): each on or off as a whole or band by band.
 
 let ctx = null;
 const tiles = new Set();
@@ -16,7 +16,7 @@ const cfg = () => {
   const c = ctx?.config.network || {};
   return { ...c, download: pick(c.download), upload: pick(c.upload), ping: pick(c.ping) };
 };
-const allIds = (c) => [c.download, c.upload, c.ping].flatMap((v) => [].concat(v || []));
+const allIds = (c) => [c.download, c.upload, c.ping, ...(c.wifiNetworks || []).flatMap((w) => w.switches || [])].flatMap((v) => [].concat(v || []));
 
 export function networkEnabled() {
   const c = cfg();
@@ -64,11 +64,9 @@ function openDetails() {
         <div data-k="iot"><i class="mdi mdi-home-automation"></i><b></b><span>Smart home</span></div>
         <div data-k="guests"><i class="mdi mdi-account-multiple-outline"></i><b></b><span>Guests</span></div>
       </div>
-      <button class="net-row net-guest"><i class="mdi mdi-wifi-star"></i>
-        <div><div class="net-title">Guest Wi-Fi</div><div class="net-sub"></div></div>
-        <span class="net-switch"><span></span></span></button>
+      <div class="net-wifi"></div>
       <div class="net-router"></div>`;
-    el.querySelector('.net-guest').addEventListener('click', (ev) => toggleGuest(ev.currentTarget));
+    buildWifi(el.querySelector('.net-wifi'));
     el.querySelector('.net-test').addEventListener('click', (ev) => runSpeedTest(ev.currentTarget));
     body.appendChild(el);
     tiles.add(el);
@@ -107,19 +105,65 @@ function speedSource(c) {
 }
 const fmtSpeed = (v) => (v == null ? '–' : v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Gbps` : `${Math.round(v)} Mbps`);
 
-async function toggleGuest(btn) {
-  const g = guest();
-  if (!g.ids.length) return;
-  const turnOn = g.on.length === 0;
+// The Wi-Fi networks and their bands (main, IoT, guest), each band a Deco switch.
+const networks = () => (cfg().wifiNetworks || []).filter((w) => (w.switches || []).some((id) => ctx.state(id)));
+const bandOf = (id) => (ctx.state(id)?.attributes.friendly_name || id).match(/(2[._]?4|5|6)\s*G/i)?.[1].replace('_', '.') || '?';
+
+function buildWifi(box) {
+  networks().forEach((w, i) => {
+    const net = document.createElement('div');
+    net.className = 'net-net';
+    net.dataset.net = i;
+    net.innerHTML = `<button class="net-row net-master"><i class="mdi ${w.icon || 'mdi-wifi'}"></i>
+        <div><div class="net-title"></div><div class="net-sub"></div></div><span class="net-switch"><span></span></span></button>
+      <div class="net-bands">${w.switches.filter((id) => ctx.state(id)).map((id) => `<button data-id="${id}">${bandOf(id)} GHz</button>`).join('')}</div>`;
+    net.querySelector('.net-title').textContent = w.name;
+    net.querySelector('.net-master').addEventListener('click', (ev) => toggleNetwork(w, ev.currentTarget));
+    net.querySelectorAll('.net-bands button').forEach((b) => b.addEventListener('click', () => toggleBand(w, b)));
+    box.appendChild(net);
+  });
+}
+
+const usable = (w) => w.switches.filter((id) => live(ctx.state(id)));
+const onOf = (w) => usable(w).filter((id) => ctx.state(id).state === 'on');
+
+/** Turning the main Wi-Fi off can cut off this iPad: ask for a second tap first. */
+function confirmed(w, btn, what) {
+  if (!w.careful) return true;
+  if (btn.dataset.armed && Date.now() - Number(btn.dataset.armed) < 4000) { delete btn.dataset.armed; btn.classList.remove('armed'); return true; }
+  btn.dataset.armed = Date.now();
+  btn.classList.add('armed');
+  ctx.toast(`Tap again to turn off ${what} – devices on it (maybe this iPad) will disconnect`);
+  setTimeout(() => { if (btn.dataset.armed && Date.now() - Number(btn.dataset.armed) >= 3900) { delete btn.dataset.armed; btn.classList.remove('armed'); } }, 4100);
+  return false;
+}
+
+async function setSwitches(ids, on, btn, label) {
   btn.classList.add('busy');
   try {
-    await ctx.callService('switch', turnOn ? 'turn_on' : 'turn_off', { entity_id: g.ids });
-    ctx.toast(`Guest Wi-Fi: turning ${turnOn ? 'on' : 'off'}… (the Deco takes a minute)`);
+    await ctx.callService('switch', on ? 'turn_on' : 'turn_off', { entity_id: ids });
+    ctx.toast(`${label}: turning ${on ? 'on' : 'off'}… (the Deco takes a minute)`);
   } catch (err) {
     ctx.toast(`The Deco didn't respond: ${err.message || err}`);
   } finally {
     setTimeout(() => btn.classList.remove('busy'), 2000);
   }
+}
+
+function toggleNetwork(w, btn) {
+  const ids = usable(w);
+  if (!ids.length) { ctx.toast(`${w.name} isn't available from the Deco right now`); return; }
+  const turnOn = onOf(w).length === 0;
+  if (!turnOn && !confirmed(w, btn, w.name)) return;
+  setSwitches(ids, turnOn, btn, w.name);
+}
+
+function toggleBand(w, b) {
+  const id = b.dataset.id;
+  if (!live(ctx.state(id))) return;
+  const turnOn = ctx.state(id).state !== 'on';
+  if (!turnOn && !confirmed(w, b, `${w.name} ${bandOf(id)} GHz`)) return;
+  setSwitches([id], turnOn, b, `${w.name} ${bandOf(id)} GHz`);
 }
 
 function paint(el) {
@@ -187,13 +231,22 @@ function paint(el) {
     box.hidden = !ctx.state(id);
     box.querySelector('b').textContent = v ?? '–';
   }
-  const gb = el.querySelector('.net-guest');
-  gb.hidden = !g.ids.length;
-  gb.classList.toggle('on', guestOn);
-  const bands = g.on.map((id) => (ctx.state(id).attributes.friendly_name || id).match(/(2\.4|5|6)\s*G/i)?.[1]).filter(Boolean);
-  gb.querySelector('.net-sub').textContent = guestOn
-    ? `On${bands.length ? ` · ${bands.join(', ')} GHz` : ''}${n(c.guests) ? ` · ${n(c.guests)} connected` : ''}`
-    : 'Off';
+  el.querySelectorAll('.net-net').forEach((net) => {
+    const w = networks()[Number(net.dataset.net)];
+    if (!w) return;
+    const ids = usable(w); const on = onOf(w);
+    const master = net.querySelector('.net-master');
+    master.classList.toggle('on', on.length > 0);
+    master.classList.toggle('unavailable', !ids.length);
+    const clients = w.clients && n(w.clients);
+    net.querySelector('.net-sub').textContent = !ids.length ? 'Not available from the Deco'
+      : on.length ? `On · ${on.map(bandOf).join(', ')} GHz${clients ? ` · ${clients} connected` : ''}` : 'Off';
+    net.querySelectorAll('.net-bands button').forEach((b) => {
+      const e = ctx.state(b.dataset.id);
+      b.classList.toggle('on', e?.state === 'on');
+      b.disabled = !live(e);
+    });
+  });
   const cpu = n(c.cpu); const mem = n(c.memory);
   el.querySelector('.net-router').textContent = cpu != null || mem != null
     ? `Deco: processor ${cpu ?? '–'}% · memory ${mem ?? '–'}%` : '';

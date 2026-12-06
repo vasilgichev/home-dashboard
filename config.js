@@ -207,6 +207,13 @@ window.DASHBOARD_CONFIG = {
     cpu: 'sensor.tp_link_router_cpu_used',
     memory: 'sensor.tp_link_router_memory_used',
     guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
+    // The Wi-Fi networks in the panel, each with its band switches. careful: ask for a
+    // second tap before turning it off (the iPad itself may be on it).
+    wifiNetworks: [
+      { name: 'Wi-Fi', icon: 'mdi-wifi', careful: true, clients: 'sensor.tp_link_router_total_main_wifi_clients', switches: ['switch.wifi_2_4g', 'switch.wifi_5g', 'switch.wifi_6g'] },
+      { name: 'IoT Wi-Fi', icon: 'mdi-home-automation', clients: 'sensor.tp_link_router_total_iot_clients', switches: ['switch.iot_wifi_2_4g', 'switch.iot_wifi_5g', 'switch.iot_wifi_6g'] },
+      { name: 'Guest Wi-Fi', icon: 'mdi-wifi-star', clients: 'sensor.tp_link_router_total_guest_wifi_clients', switches: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'] },
+    ],
     // Internet speed from Ookla's Speedtest program on the Pi (configuration.yaml), which
     // tests against a nearby server; the Deco doesn't report speed. Fast.com as a fallback.
     download: ['sensor.internet_download', 'sensor.fast_com_download'],
