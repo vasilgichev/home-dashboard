@@ -977,9 +977,10 @@ function heatingSection() {
   const items = heatingItems();
   if (!items.some((x) => x.units)) return null;
   const el = h('div', 'tile glass heat-section');
-  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><span class="hs-sun"></span><small></small></div><div class="hs-grid"></div>';
+  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><span class="hs-sun"></span><button class="hs-batt" hidden></button><small></small></div><div class="hs-grid"></div>';
   const grid = el.querySelector('.hs-grid');
   const outside = el.querySelector('.hs-outside');
+  el.querySelector('.hs-batt').addEventListener('click', (ev) => { ev.stopPropagation(); openBatteries(); });
   let slots = 0;
   items.forEach(({ units, area }) => {
     if (area) {
@@ -1000,6 +1001,7 @@ function heatingSection() {
     grid.appendChild(c);
   });
   grid.style.setProperty('--hs-cols', Math.max(3, Math.ceil(slots / 2)));
+  paintHeatBatteries(el);
   paintHeatHead(el);
   return el;
 }
@@ -1100,9 +1102,79 @@ function paintHeatReading(c) {
   if (sun) { const html = sunHtml(); if (sun.innerHTML !== html) sun.innerHTML = html; }
 }
 
+/* ---------------- thermostat batteries ---------------- */
+
+const BATTERY_LOW = 30; // % and under: a warning on the room's cell
+
+/** The battery sensor of a thermostat: same device, or (no registry, e.g. demo) same name. */
+function batteryFor(id) {
+  const all = Object.values(store.states).filter((x) => M.domainOf(x.entity_id) === 'sensor'
+    && x.attributes.device_class === 'battery' && Number.isFinite(parseFloat(x.state)));
+  const device = store.entityDevice[id];
+  const stem = id.split('.')[1];
+  return (device && all.find((x) => store.entityDevice[x.entity_id] === device))
+    || all.find((x) => x.entity_id.split('.')[1].startsWith(`${stem}_batt`)) || null;
+}
+
+/** Every thermostat in the heating section with a battery: [{ id, name, pct }], emptiest first. */
+function heatBatteries() {
+  const ids = heatingItems().flatMap((x) => x.units || []).flatMap((e) => (isGroup(e.entity_id) ? groupConfig(e.entity_id).entities : [e.entity_id]));
+  return [...new Set(ids)].map((id) => {
+    const b = batteryFor(id);
+    const name = (state(id)?.attributes.friendly_name || id).replace(/^(radiator|ufh|thermostat)\s+/i, '');
+    return b ? { id, name, pct: Math.round(parseFloat(b.state)) } : null;
+  }).filter(Boolean).sort((a, b) => a.pct - b.pct);
+}
+
+const batteryIcon = (pct) => (pct <= 10 ? 'mdi-battery-alert-variant-outline' : pct >= 95 ? 'mdi-battery' : `mdi-battery-${Math.max(10, Math.round(pct / 10) * 10)}`);
+const batteryLevel = (pct) => (pct <= 15 ? 'empty' : pct <= BATTERY_LOW ? 'low' : 'ok');
+
+/** Header: the emptiest thermostat battery; each room cell: a warning when its battery is low. */
+function paintHeatBatteries(sec) {
+  const list = heatBatteries();
+  const btn = sec.querySelector('.hs-batt');
+  btn.hidden = !list.length;
+  if (list.length) {
+    const low = list[0];
+    btn.className = `hs-batt ${batteryLevel(low.pct)}`;
+    btn.innerHTML = `<i class="mdi ${batteryIcon(low.pct)}"></i>${low.pct}%`;
+    btn.title = `Lowest thermostat battery: ${low.name} ${low.pct}%`;
+  }
+  const byId = new Map(list.map((x) => [x.id, x]));
+  sec.querySelectorAll('.hs-unit').forEach((u) => {
+    const id = u.dataset.entity;
+    const mine = (isGroup(id) ? groupConfig(id).entities : [id]).map((m) => byId.get(m)).filter(Boolean).sort((a, b) => a.pct - b.pct)[0];
+    const show = mine && mine.pct <= BATTERY_LOW;
+    let badge = u.querySelector(':scope > .hs-lowbatt');
+    if (!show) { badge?.remove(); return; }
+    if (!badge) { badge = h('span', 'hs-lowbatt'); u.appendChild(badge); }
+    badge.className = `hs-lowbatt ${batteryLevel(mine.pct)}`;
+    badge.innerHTML = `<i class="mdi ${batteryIcon(mine.pct)}"></i>${mine.pct}%`;
+    badge.title = `${mine.name}: battery ${mine.pct}%`;
+  });
+}
+
+/** All thermostat batteries, emptiest first. */
+function openBatteries() {
+  openPanel('Thermostat batteries', (body) => {
+    const wrap = h('div', 'batt-list');
+    heatBatteries().forEach((x) => {
+      const r = h('div', `batt-row ${batteryLevel(x.pct)}`, `<i class="mdi ${batteryIcon(x.pct)}"></i><span class="batt-name"></span><div class="batt-bar"><span style="width:${x.pct}%"></span></div><b>${x.pct}%</b>`);
+      r.querySelector('.batt-name').textContent = x.name;
+      wrap.appendChild(r);
+    });
+    const note = h('div', 'batt-note');
+    note.textContent = `Rooms show a warning when a battery is at ${BATTERY_LOW}% or less.`;
+    wrap.appendChild(note);
+    body.appendChild(wrap);
+  });
+}
+
 function paintHeatHead(sec) {
   const n = sec.querySelectorAll('.hs-unit.heating').length;  // rooms and chips heating
-  sec.querySelector('.hs-head small').textContent = n ? `${n} heating` : 'Not heating';
+  const small = sec.querySelector('.hs-head small');
+  small.textContent = n ? `${n} on` : 'All off';
+  small.title = n ? `${n} heating` : 'Not heating';
   sec.classList.toggle('active', n > 0);
 }
 
@@ -1428,6 +1500,7 @@ function queueRefresh() {
     document.querySelectorAll('.page-sub[data-cat]').forEach((el) => { el.textContent = categorySummaryText(el.dataset.cat); });
     document.querySelectorAll('[data-kind="roomclimate"]').forEach(paintRoomClimate);
     document.querySelectorAll('[data-kind="heatreading"]').forEach(paintHeatReading);
+    document.querySelectorAll('.heat-section').forEach(paintHeatBatteries);
     document.querySelectorAll('[data-kind="alloff"]').forEach(paintAllOff);
     paintGarage();
     document.querySelectorAll('[data-kind="thermo"]').forEach(paint);
