@@ -142,8 +142,10 @@ function paint(el) {
     const speed = inet !== 'offline' && down != null;
     sub.classList.toggle('net-speeds', speed);
     if (speed) {
-      // Two short lines: ↓ 775 Mbps / ↑ 809 Mbps
-      sub.replaceChildren(...[`↓ ${fmtSpeed(down)}`, up != null ? `↑ ${fmtSpeed(up)}` : null].filter(Boolean).map((t) => {
+      // Short lines: ↓ 775 Mbps / ↑ 809 Mbps / Ping 1.2 ms
+      const ping = parseFloat(ctx.state(c.ping)?.state);
+      const pingText = Number.isFinite(ping) ? `Ping ${ping < 10 ? Math.round(ping * 10) / 10 : Math.round(ping)} ms` : null;
+      sub.replaceChildren(...[`↓ ${fmtSpeed(down)}`, up != null ? `↑ ${fmtSpeed(up)}` : null, pingText].filter(Boolean).map((t) => {
         const line = document.createElement('span');
         line.textContent = t;
         return line;
