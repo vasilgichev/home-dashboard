@@ -152,7 +152,7 @@ async function setSwitches(ids, on, btn, label) {
 
 function toggleNetwork(w, btn) {
   const ids = usable(w);
-  if (!ids.length) { ctx.toast(`${w.name} isn't available from the Deco right now`); return; }
+  if (!ids.length) { ctx.toast(`The Deco doesn't let Home Assistant switch ${w.name} – use the Deco app`); return; }
   const turnOn = onOf(w).length === 0;
   if (!turnOn && !confirmed(w, btn, w.name)) return;
   setSwitches(ids, turnOn, btn, w.name);
@@ -236,11 +236,16 @@ function paint(el) {
     if (!w) return;
     const ids = usable(w); const on = onOf(w);
     const master = net.querySelector('.net-master');
-    master.classList.toggle('on', on.length > 0);
-    master.classList.toggle('unavailable', !ids.length);
     const clients = w.clients && n(w.clients);
-    net.querySelector('.net-sub').textContent = !ids.length ? 'Not available from the Deco'
-      : on.length ? `On · ${on.map(bandOf).join(', ')} GHz${clients ? ` · ${clients} connected` : ''}` : 'Off';
+    // The Deco may not offer a network's switches (IoT), but devices on it show it's up.
+    const upAnyway = !ids.length && clients > 0;
+    master.classList.toggle('on', on.length > 0 || upAnyway);
+    master.classList.toggle('unavailable', !ids.length && !upAnyway);
+    master.classList.toggle('readonly', upAnyway);
+    net.classList.toggle('no-bands', !ids.length);
+    net.querySelector('.net-sub').textContent = upAnyway ? `On · ${clients} connected`
+      : !ids.length ? 'Not available from the Deco'
+        : on.length ? `On · ${on.map(bandOf).join(', ')} GHz${clients ? ` · ${clients} connected` : ''}` : 'Off';
     net.querySelectorAll('.net-bands button').forEach((b) => {
       const e = ctx.state(b.dataset.id);
       b.classList.toggle('on', e?.state === 'on');

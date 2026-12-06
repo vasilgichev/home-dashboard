@@ -1326,6 +1326,9 @@ button.ap-cell.busy { opacity: 0.4; }
 .net-bands button { flex: 1; padding: 7px 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); color: var(--text-2); font-size: 13px; font-weight: 600; }
 .net-bands button.on { background: #30D158; color: #fff; }
 .net-bands button:disabled { opacity: 0.4; }
+.net-master.readonly .net-switch { opacity: 0.6; }
+.net-net.no-bands .net-bands { display: none; }
+.net-net.no-bands { padding-bottom: 0; }
 .net-switch { flex: none; position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(255, 255, 255, 0.2); transition: background 0.25s; }
 .net-switch span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); transition: transform 0.25s; }
 .net-master.on .net-switch { background: #30D158; }
