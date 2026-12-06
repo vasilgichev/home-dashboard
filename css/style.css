@@ -1541,3 +1541,11 @@ button.ap-cell.busy { opacity: 0.4; }
 /* Battery line at the top of each thermostat */
 .hs-member .hs-batline { margin-bottom: 1px; }
 .hs-member .hs-bat { margin-top: 0; }
+/* Compound cells: everything in the bottom row starts from the same top line, so the
+   batteries over Big / Small line up with the one over Bath. */
+.hs-bottom { align-items: stretch; }
+.hs-members { align-items: stretch; }
+.hs-member, .hs-bottom > .hs-unit.chip { justify-content: flex-start; padding-top: 3px; }
+.hs-bottom > .hs-unit.chip > .hs-batline, .hs-member > .hs-batline { margin: 0 0 1px; }
+.hs-unit[data-wide] > .hs-bottom { margin-top: 0; }
+.hs-bottom > .hs-unit.chip { padding-bottom: 1px; }
