@@ -43,7 +43,9 @@ const appName = (pkg) => {
 };
 
 const live = (e) => e && !['unavailable', 'unknown'].includes(e.state);
-const tvs = () => (ctx?.config.tvs || []).filter((t) => live(ctx.state(t.remote)) || live(ctx.state(t.player)));
+// Every configured TV that Home Assistant knows, reachable or not: a TV in standby can drop
+// its connection every minute, and the tile shouldn't keep losing and regaining it.
+const tvs = () => (ctx?.config.tvs || []).filter((t) => ctx.state(t.remote) || ctx.state(t.player));
 
 /** On, off or unreachable, and a few words on what it's showing. */
 function describe(t) {
