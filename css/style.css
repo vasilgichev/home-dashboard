@@ -1359,9 +1359,9 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-unit.half .hs-temp { font-size: calc(var(--cell) * 0.15); }
 .hs-unit.half .hs-ctl { gap: 6px; }
 .hs-unit.half .hs-btn { width: 26px; height: 22px; font-size: 14px; }
-.hs-unit.half .hs-now { display: none; }
-.hs-unit.half .hs-name::after { content: attr(data-now); font-weight: 500; color: var(--text-2); }
-.hs-unit.half.heating .hs-name::after { color: rgba(255, 255, 255, 0.85); }
+/* The name gets the whole width; the current temperature goes on its own line underneath. */
+.hs-unit.half { gap: 1px; }
+.hs-unit.half .hs-now { font-size: 11px; min-height: 0; line-height: 1.1; }
 /* Living Area: double width, each thermostat's reading underneath. */
 .hs-unit[data-wide] .hs-temp { font-size: calc(var(--cell) * 0.24); }
 .hs-unit[data-wide] .hs-ctl { gap: 14px; }

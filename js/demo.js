@@ -12,6 +12,7 @@ const AREAS = [
   { area_id: 'guest_bedroom', name: 'Guest Bedroom' },
   { area_id: 'garage', name: 'Garage' },
   { area_id: 'office', name: 'Office' },
+  { area_id: 'laundry_room', name: 'Laundry Room' },
   { area_id: 'entrance', name: 'Entrance' },
   { area_id: 'garden', name: 'Garden' },
 ];
@@ -71,6 +72,7 @@ const ENTITIES = [
   e('climate.second_bedroom', 'heat', { friendly_name: 'Radiator Second Bedroom', current_temperature: 20.5, temperature: 20, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'second_bedroom'),
   e('climate.second_bathroom', 'heat', { friendly_name: 'Radiator Second Bathroom', current_temperature: 21, temperature: 20, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'second_bathroom'),
   e('climate.guest', 'heat', { friendly_name: 'Radiator Guest Bedroom', current_temperature: 16, temperature: 15, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'guest_bedroom'),
+  e('climate.laundry', 'heat', { friendly_name: 'Radiator Laundry', current_temperature: 18.4, temperature: 18, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'laundry_room'),
   e('climate.garage', 'heat', { friendly_name: 'Radiator Garage', current_temperature: 11, temperature: 10, hvac_action: 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 }, 'garage'),
   e('fan.bedroom_fan', 'off', { friendly_name: 'Bedroom Fan', percentage: 0, supported_features: 1 }, 'bedroom'),
   e('cover.bedroom_curtains', 'closed', { friendly_name: 'Bedroom Curtains', device_class: 'curtain', current_position: 0, supported_features: 15 }, 'bedroom'),
