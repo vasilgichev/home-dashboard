@@ -150,17 +150,26 @@ async function openApp(t, app, btn) {
       for (let i = 0; i < 16 && ctx.state(t.remote)?.state !== 'on'; i += 1) await sleep(500);
       await sleep(2500); // the home screen needs a moment before it takes an app
     }
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
-      log(`${t.name}: open ${app} (try ${attempt}, now ${ctx.state(t.remote)?.state} ${activity(t)})`);
-      if (!await call('remote', 'turn_on', { entity_id: t.remote, activity: app }, t.name)) { log(`${t.name}: open ${app} failed`); return; }
-      if (attempt === 1) ctx.toast(`Opening ${name}…`);
+    // Two ways: the Home Assistant app on the TV (if it has it), and Android TV Remote.
+    const ways = [];
+    if (t.notify) ways.push(['tv app', () => ctx.callService('notify', t.notify.replace(/^notify\./, ''), { message: 'command_launch_app', data: { package_name: app } })]);
+    ways.push(['remote', () => ctx.callService('remote', 'turn_on', { entity_id: t.remote, activity: app })]);
+    for (const [how, send] of ways) {
+      log(`${t.name}: open ${app} by ${how} (now ${ctx.state(t.remote)?.state} ${activity(t)})`);
+      try {
+        await send();
+      } catch (err) {
+        log(`${t.name}: ${how} failed: ${err.message || err}`);
+        continue;
+      }
+      if (how === ways[0][0]) ctx.toast(`Opening ${name}…`);
       for (let i = 0; i < 12; i += 1) {
         await sleep(500);
-        if (activity(t) === app) { log(`${t.name}: ${app} is open`); return; }
+        if (activity(t) === app) { log(`${t.name}: ${app} is open (by ${how})`); return; }
       }
     }
     log(`${t.name}: ${app} did not open (showing ${activity(t) || 'nothing'})`);
-    ctx.toast(`${name} didn't open on ${t.name} – is it installed there?`);
+    ctx.toast(`${name} didn't open on ${t.name} – the TV didn't take the request`);
   } finally {
     btn?.classList.remove('busy');
   }

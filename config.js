@@ -200,6 +200,8 @@ window.DASHBOARD_CONFIG = {
   // soundbar to turn up and down instead of the TV's own volume.
   tvs: [
     { name: 'Living Room TV', short: 'Living Room', remote: 'remote.living_room_tv', player: 'media_player.living_room_tv', volume: 'media_player.sonos_living_room', volumeName: 'Sonos',
+      // The Home Assistant app on the TV: opens apps by name (the TV refuses Android TV Remote's way).
+      notify: 'notify.mobile_app_living_room_tv',
       // Sound settings of the Sonos Arc, as buttons in the remote.
       sound: [
         { name: 'Night sound', icon: 'mdi-weather-night', entity: 'switch.sonos_living_room_night_sound' },
