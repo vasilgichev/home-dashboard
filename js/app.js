@@ -1075,19 +1075,19 @@ function paintHeatCell(u, e) {
     u.querySelector('.hs-members').replaceChildren(...readings.map((m) => {
       const col = h('div', `hs-member${m.heating ? ' heating' : ''}`, '<span></span><b></b>');
       col.querySelector('span').textContent = m.name;
-      if (m.id) addBattery(col, m.id); // its own line under the reading: the columns are narrow
+      if (m.id) { const line = h('div', 'hs-batline'); addBattery(line, m.id); col.prepend(line); } // its own line at the top
       col.querySelector('b').textContent = m.temp;
       return col;
     }));
   } else {
     const now = u.querySelector('.hs-now');
     now.textContent = down ? 'No response' : a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '';
-    // Battery: always on its own line right under the measured temperature.
+    // Battery: always on its own line at the top, above the name.
     u.querySelector(':scope > .hs-batline')?.remove();
     if (batteryFor(e.entity_id)) {
       const line = h('div', 'hs-batline');
       addBattery(line, e.entity_id);
-      now.after(line);
+      u.querySelector(':scope > .hs-name').before(line);
     }
   }
   const sec = u.closest('.heat-section');

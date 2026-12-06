@@ -1538,3 +1538,6 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-member b { line-height: 1.15; }
 .hs-unit[data-wide] { gap: 0; padding-top: 3px; padding-bottom: 3px; }
 .hs-unit.chip .hs-batline { margin: -1px 0; }
+/* Battery line at the top of each thermostat */
+.hs-member .hs-batline { margin-bottom: 1px; }
+.hs-member .hs-bat { margin-top: 0; }
