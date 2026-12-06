@@ -1525,3 +1525,16 @@ button.ap-cell.busy { opacity: 0.4; }
 .batt-row.yellow .batt-bar span { background: #FFD60A; }
 .batt-row.red .batt-bar span { background: #FF453A; }
 .hs-batt { background: rgba(0, 0, 0, 0.28); }
+
+/* One place for every battery: a small line under the measured temperature. */
+.hs-batline { line-height: 1.1; }
+.hs-batline .hs-bat, .hs-member .hs-bat { font-size: 10px; }
+.hs-batline .hs-bat i, .hs-member .hs-bat i { display: inline; font-size: 11px; }
+.hs-member .hs-bat { margin-top: 1px; }
+/* Room for the battery line in the double cells: titles never collapse, readings sit tighter. */
+.hs-unit > .hs-name { flex: none; }
+.hs-member { padding: 1px 2px; gap: 0; }
+.hs-member span { line-height: 1.15; }
+.hs-member b { line-height: 1.15; }
+.hs-unit[data-wide] { gap: 0; padding-top: 3px; padding-bottom: 3px; }
+.hs-unit.chip .hs-batline { margin: -1px 0; }

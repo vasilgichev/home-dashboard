@@ -1065,17 +1065,13 @@ function paintHeatCell(u, e) {
   const nameEl = u.querySelector('.hs-name');
   nameEl.textContent = u.classList.contains('chip') ? (/bath/i.test(title) ? 'Bath' : shortRoom(title))
     : u.dataset.wide ? title : shortRoom(title);
-  if (!group) {
-    // Room for the battery: "Laundry Room" → "Laundry" on a single cell.
-    if (!u.dataset.wide && !u.classList.contains('chip') && batteryFor(e.entity_id)) nameEl.textContent = nameEl.textContent.replace(/\s+Room$/i, '');
-    addBattery(nameEl, e.entity_id);
-  }
+
   u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
     : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
   u.querySelectorAll(':scope > .hs-ctl .hs-btn').forEach((b) => { b.disabled = down || off; });
   if (u.dataset.wide) {
     const readings = group ? groupReadings(e.entity_id)
-      : [{ name: 'Now', temp: a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '–', heating }];
+      : [{ id: e.entity_id, name: 'Now', temp: a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '–', heating }];
     u.querySelector('.hs-members').replaceChildren(...readings.map((m) => {
       const col = h('div', `hs-member${m.heating ? ' heating' : ''}`, '<span></span><b></b>');
       col.querySelector('span').textContent = m.name;
@@ -1084,7 +1080,15 @@ function paintHeatCell(u, e) {
       return col;
     }));
   } else {
-    u.querySelector('.hs-now').textContent = down ? 'No response' : a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '';
+    const now = u.querySelector('.hs-now');
+    now.textContent = down ? 'No response' : a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '';
+    // Battery: always on its own line right under the measured temperature.
+    u.querySelector(':scope > .hs-batline')?.remove();
+    if (batteryFor(e.entity_id)) {
+      const line = h('div', 'hs-batline');
+      addBattery(line, e.entity_id);
+      now.after(line);
+    }
   }
   const sec = u.closest('.heat-section');
   if (sec) paintHeatHead(sec);
@@ -1145,8 +1149,7 @@ function addBattery(el, id) {
   const pct = Math.round(parseFloat(b.state));
   const span = h('em', `hs-bat ${batteryLevel(pct)}`, `<i class="mdi ${batteryIcon(pct)}"></i>${pct}%`);
   span.title = `Battery ${pct}%`;
-  if (el.classList.contains('hs-member')) el.append(span);
-  else el.append('\u2009', span);
+  el.append(span);
 }
 
 /** Header: the emptiest thermostat battery; each room cell: a warning when its battery is low. */
