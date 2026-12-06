@@ -150,8 +150,8 @@ const ENTITIES = [
 // Shown as one thermostat (like config.thermostatGroups).
 export const DEMO_GROUPS = [
   { name: 'Living Area', entities: ['climate.living_room', 'climate.kitchen', 'climate.family_room'], labels: { 'climate.living_room': 'TV', 'climate.family_room': 'Fireplace' } },
-  { name: 'Master Bedroom', small: true, entities: ['climate.bedroom_big', 'climate.bedroom_small'], with: ['climate.bathroom'] },
-  { name: 'Second Bedroom', small: true, entities: ['climate.second_bedroom'], with: ['climate.second_bathroom'] },
+  { name: 'Master Bedroom', small: true, entities: ['climate.bedroom_big', 'climate.bedroom_small'], labels: { 'climate.bedroom_big': 'Big', 'climate.bedroom_small': 'Small' }, with: ['climate.bathroom'] },
+  { name: 'Second Bedroom', small: true, entities: ['climate.second_bedroom'], labels: { 'climate.second_bedroom': 'Bedroom' }, with: ['climate.second_bathroom'] },
 ];
 
 export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', camera: 'camera.garage', seconds: 4 };

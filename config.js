@@ -162,12 +162,14 @@ window.DASHBOARD_CONFIG = {
       name: 'Master Bedroom',
       small: true,
       entities: ['climate.radiator_mb_big', 'climate.radiator_thermostat_ii_m_9'],
+      labels: { 'climate.radiator_mb_big': 'Big', 'climate.radiator_thermostat_ii_m_9': 'Small' },
       with: ['climate.radiator_thermostat_ii_m_8'], // Master Bathroom
     },
     {
       name: 'Second Bedroom',
       small: true,
       entities: ['climate.radiator_second_bedroom'],
+      labels: { 'climate.radiator_second_bedroom': 'Bedroom' },
       with: ['climate.radiator_second_bathroom'],
     },
   ],

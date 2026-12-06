@@ -965,33 +965,36 @@ function heatingItems() {
 const shortRoom = (name) => String(name || '').replace(/bedroom/i, 'Bed').replace(/bathroom/i, 'Bath');
 
 /**
- * Home face: all the heating in one section. A cell per room with − / + for its temperature;
- * a big room (thermostat group) is double width with each thermostat's reading; a room
- * with a companion (bedroom + its bathroom) shares a cell, one half each. Tap a name for the full controls.
+ * Home face: all the heating in one section, a cell per room with − / + for its temperature.
+ * A room with a thermostat group or a companion (bedroom + its bathroom) gets a double-width
+ * cell: the room's temperature on top, a reading per thermostat underneath, and the companion
+ * as a small chip with its own − / +. Rooms with only a sensor (Outside) go in the header.
+ * Tap a room for the full controls.
  */
 function heatingSection() {
   const items = heatingItems();
-  if (!items.length) return null;
+  if (!items.some((x) => x.units)) return null;
   const el = h('div', 'tile glass heat-section');
-  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><small></small></div><div class="hs-grid"></div>';
+  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><small></small></div><div class="hs-grid"></div>';
   const grid = el.querySelector('.hs-grid');
+  const outside = el.querySelector('.hs-outside');
   let slots = 0;
   items.forEach(({ units, area }) => {
-    const c = h('div', 'hs-cell');
     if (area) {
-      c.classList.add('reading');
-      c.dataset.kind = 'heatreading';
-      c.dataset.area = area;
-      c.innerHTML = '<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>';
-      paintHeatReading(c);
-      slots += 1;
-    } else {
-      const wide = units.length === 1 && isGroup(units[0].entity_id) && !groupConfig(units[0].entity_id).small;
-      c.classList.toggle('wide', wide);
-      c.classList.toggle('pair', units.length > 1);
-      units.forEach((e) => c.appendChild(heatUnit(e, { wide, half: units.length > 1 })));
-      slots += wide ? 2 : 1;
+      const r = h('span', 'hs-reading', '<b></b><span></span>');
+      r.dataset.kind = 'heatreading';
+      r.dataset.area = area;
+      outside.appendChild(r);
+      paintHeatReading(r);
+      return;
     }
+    const [main, ...companions] = units;
+    const wide = isGroup(main.entity_id) || companions.length > 0;
+    const c = h('div', `hs-cell${wide ? ' wide' : ''}`);
+    const u = heatUnit(main, { wide });
+    c.appendChild(u);
+    if (wide) companions.forEach((x) => u.querySelector('.hs-bottom').appendChild(heatUnit(x, { chip: true })));
+    slots += wide ? 2 : 1;
     grid.appendChild(c);
   });
   grid.style.setProperty('--hs-cols', Math.max(3, Math.ceil(slots / 2)));
@@ -999,30 +1002,34 @@ function heatingSection() {
   return el;
 }
 
-/** One thermostat inside a cell: name, − target +, and what the room is now. */
-function heatUnit(e, { wide, half }) {
+/** One thermostat: name, target with its − / + pill, and the room now. A chip is the small
+ *  companion version (the bathroom inside its bedroom's cell). */
+function heatUnit(e, { wide = false, chip = false } = {}) {
   const id = e.entity_id;
-  const u = h('div', `hs-unit${half ? ' half' : ''}`);
+  const u = h('div', `hs-unit${chip ? ' chip' : ''}`);
   u.dataset.kind = 'heatcell';
   u.dataset.entity = id;
   if (wide) u.dataset.wide = '1';
-  // The temperature stands alone; − and + sit together in a pill beside or under it.
   const pill = '<div class="hs-pill"><button class="hs-btn" data-dir="-1" aria-label="Lower"><i class="mdi mdi-minus"></i></button>'
     + '<button class="hs-btn" data-dir="1" aria-label="Raise"><i class="mdi mdi-plus"></i></button></div>';
-  u.innerHTML = wide || half
-    ? `<div class="hs-name"></div><div class="hs-ctl"><div class="hs-temp"></div>${pill}</div>${wide ? '<div class="hs-members"></div>' : '<div class="hs-now"></div>'}`
-    : `<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>${pill}`;
+  u.innerHTML = wide
+    ? `<div class="hs-name"></div><div class="hs-ctl"><div class="hs-temp"></div>${pill}</div><div class="hs-bottom"><div class="hs-members"></div></div>`
+    : chip
+      ? `<div class="hs-name"></div><div class="hs-now"></div><div class="hs-ctl"><div class="hs-temp"></div>${pill}</div>`
+      : `<div class="hs-name"></div><div class="hs-temp"></div><div class="hs-now"></div>${pill}`;
   u.querySelectorAll('.hs-btn').forEach((b) => b.addEventListener('click', (ev) => {
     ev.stopPropagation();
     stepTarget(u, id, Number(b.dataset.dir));
   }));
-  u.addEventListener('click', () => openSheet(id));
+  u.addEventListener('click', (ev) => {
+    if (ev.target.closest('.hs-unit') !== u) return; // a chip inside handles its own tap
+    openSheet(id);
+  });
   track(id, u);
   paint(u);
   return u;
 }
 
-/** − / +: change the target by one step, and send it once the taps stop. */
 function stepTarget(el, id, dir) {
   const s = state(id);
   if (!s || s.state === 'unavailable' || s.state === 'off' || s.attributes.temperature == null) { openSheet(id); return; }
@@ -1049,21 +1056,23 @@ function paintHeatCell(u, e) {
   u.classList.toggle('heating', heating);
   u.classList.toggle('dim', down || off);
   u.classList.toggle('pending', u._pending != null);
-  u.querySelector('.hs-name').textContent = shortRoom(thermostatTitle(e));
+  const title = thermostatTitle(e);
+  u.querySelector('.hs-name').textContent = u.classList.contains('chip') ? (/bath/i.test(title) ? 'Bath' : shortRoom(title))
+    : u.dataset.wide ? title : shortRoom(title);
   u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
     : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
-  u.querySelectorAll('.hs-btn').forEach((b) => { b.disabled = down || off; });
+  u.querySelectorAll(':scope > .hs-ctl .hs-btn, :scope > .hs-pill .hs-btn').forEach((b) => { b.disabled = down || off; });
   if (u.dataset.wide) {
-    u.querySelector('.hs-members').replaceChildren(...groupReadings(e.entity_id).map((m) => {
+    const readings = group ? groupReadings(e.entity_id)
+      : [{ name: 'Now', temp: a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '–', heating }];
+    u.querySelector('.hs-members').replaceChildren(...readings.map((m) => {
       const col = h('div', `hs-member${m.heating ? ' heating' : ''}`, '<span></span><b></b>');
       col.querySelector('span').textContent = m.name;
       col.querySelector('b').textContent = m.temp;
       return col;
     }));
   } else {
-    const now = down ? 'No response' : a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '';
-    u.querySelector('.hs-now').textContent = now;
-    u.querySelector('.hs-name').dataset.now = now ? ` · ${now}` : '';
+    u.querySelector('.hs-now').textContent = down ? 'No response' : a.current_temperature != null ? `${oneDecimal(a.current_temperature)}°` : '';
   }
   const sec = u.closest('.heat-section');
   if (sec) paintHeatHead(sec);
@@ -1074,13 +1083,12 @@ function paintHeatReading(c) {
   const inArea = allVisible().filter((e) => M.domainOf(e.entity_id) === 'sensor' && (areaOfEntity(e.entity_id) || '__none') === areaId);
   const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
-  c.querySelector('.hs-name').textContent = config.sensorLabels[areaId] || areaName(areaId);
-  c.querySelector('.hs-temp').textContent = temp ? oneDecimal(temp.state).replace('-', '−') : '–';
-  c.querySelector('.hs-now').textContent = hum ? `${Math.round(parseFloat(hum.state))}%` : '';
+  c.querySelector('span').textContent = config.sensorLabels[areaId] || areaName(areaId);
+  c.querySelector('b').textContent = temp ? `${oneDecimal(temp.state).replace('-', '−')}°` : hum ? `${Math.round(parseFloat(hum.state))}%` : '–';
 }
 
 function paintHeatHead(sec) {
-  const n = sec.querySelectorAll('.hs-unit.heating').length;
+  const n = sec.querySelectorAll('.hs-unit.heating').length;  // rooms and chips heating
   sec.querySelector('.hs-head small').textContent = n ? `${n} heating` : 'Not heating';
   sec.classList.toggle('active', n > 0);
 }
