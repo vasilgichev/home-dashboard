@@ -285,6 +285,31 @@ export class HAConnection extends EventTarget {
   todoItems(entityId) { return this.send({ type: 'todo/item/list', entity_id: entityId }); }
   /** A live HLS stream for a camera: { url: '/api/hls/<token>/master_playlist.m3u8' }. */
   cameraStream(entityId) { return this.send({ type: 'camera/stream', entity_id: entityId, format: 'hls' }); }
+  /**
+   * A message that answers with a stream of events (e.g. camera/webrtc/offer).
+   * Resolves once Home Assistant accepts it, to a function that stops the stream.
+   */
+  async subscribeMessage(message, callback) {
+    const id = this.nextId;
+    this.subscriptions.set(id, callback);
+    try {
+      await this.send(message);
+    } catch (err) {
+      this.subscriptions.delete(id);
+      throw err;
+    }
+    return () => {
+      this.subscriptions.delete(id);
+      if (this.connected) this.send({ type: 'unsubscribe_events', subscription: id }).catch(() => {});
+    };
+  }
+  /** Live WebRTC (go2rtc): sends the browser's offer; events are session / answer / candidate / error. */
+  cameraWebRtc(entityId, offer, callback) {
+    return this.subscribeMessage({ type: 'camera/webrtc/offer', entity_id: entityId, offer }, callback);
+  }
+  cameraWebRtcCandidate(entityId, sessionId, candidate) {
+    return this.send({ type: 'camera/webrtc/candidate', entity_id: entityId, session_id: sessionId, candidate });
+  }
   getAreas() { return this.send({ type: 'config/area_registry/list' }); }
   getDevices() { return this.send({ type: 'config/device_registry/list' }); }
   getEntityRegistry() { return this.send({ type: 'config/entity_registry/list' }); }

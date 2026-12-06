@@ -440,8 +440,8 @@ function mediaControls(body, e) {
   return paint;
 }
 
-/** A camera, opened: the live video stream (HLS, which Safari plays itself). Until it plays,
- * and if it can't, a still picture refreshed every 2 seconds. */
+/** A camera, opened: live video — WebRTC through Home Assistant's go2rtc, else HLS — and
+ * until it plays, or if it can't, a still picture refreshed every 2 seconds. */
 function cameraControls(body, e, sheetParts) {
   sheetParts.sheet.classList.add('wide');
   const wrap = h('div', 'camera-wrap');
@@ -462,44 +462,128 @@ function cameraControls(body, e, sheetParts) {
     const s = ctx.state(e.entity_id);
     if (s?.attributes.entity_picture) img.src = ctx.cameraUrl(s);
   };
-  const stills = (why) => {
+  const stills = () => {
     if (closed) return;
     wrap.classList.remove('playing');
     badge.innerHTML = '<i class="mdi mdi-image-outline"></i> Snapshots';
-    badge.title = why || '';
     if (!timer) timer = setInterval(refresh, 2000);
-    if (why) ctx.report?.(`camera ${e.entity_id}: snapshots (${why})`);
   };
   refresh();
   timer = setInterval(refresh, 2000);
 
-  const canHls = video.canPlayType('application/vnd.apple.mpegurl');
-  if (!canHls) {
-    stills();
-  } else {
-    ctx.stream(e.entity_id).then((r) => {
-      if (closed) return;
-      if (!r?.url) throw new Error('no stream address');
-      video.src = ctx.url(r.url);
+  const live = () => {
+    if (closed) return;
+    wrap.classList.add('playing');
+    badge.innerHTML = '<i class="mdi mdi-circle"></i> Live';
+    clearInterval(timer);
+    timer = null;
+  };
+  video.addEventListener('playing', live);
+  let pc = null;
+  let stopRtc = null;
+  let way = '';
+  let watchdog = null;
+  const waitFor = (ms, next) => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => { if (!closed && !wrap.classList.contains('playing')) next(); }, ms);
+  };
+  const endRtc = () => {
+    try { stopRtc?.(); } catch { /* ignore */ }
+    stopRtc = null;
+    try { pc?.close(); } catch { /* ignore */ }
+    pc = null;
+  };
+
+  // 1. WebRTC through Home Assistant's go2rtc: starts in about a second, like the HA app.
+  const webrtc = async () => {
+    if (!window.RTCPeerConnection || !ctx.webrtc) throw new Error('no WebRTC');
+    way = 'webrtc';
+    pc = new RTCPeerConnection({ iceServers: [] });
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+    const media = new MediaStream();
+    pc.ontrack = (ev) => {
+      media.addTrack(ev.track);
+      if (video.srcObject !== media) video.srcObject = media;
       video.play().catch(() => {});
-    }).catch((err) => stills(err.message || String(err)));
-    video.addEventListener('playing', () => {
-      if (closed) return;
-      wrap.classList.add('playing');
-      badge.innerHTML = '<i class="mdi mdi-circle"></i> Live';
-      clearInterval(timer);
-      timer = null;
+    };
+    let sessionId = null;
+    const early = [];
+    const sendCand = (c) => ctx.webrtcCandidate(e.entity_id, sessionId, c).catch(() => {});
+    pc.onicecandidate = (ev) => {
+      if (!ev.candidate) return;
+      const c = ev.candidate.toJSON();
+      if (sessionId) sendCand(c); else early.push(c);
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc && pc.connectionState === 'failed') fallback(`webrtc ${pc.connectionState}`);
+    };
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    stopRtc = await ctx.webrtc(e.entity_id, offer.sdp, async (ev) => {
+      if (closed || !pc) return;
+      try {
+        if (ev.type === 'session') {
+          sessionId = ev.session_id;
+          early.splice(0).forEach(sendCand);
+        } else if (ev.type === 'answer') {
+          await pc.setRemoteDescription({ type: 'answer', sdp: ev.answer });
+        } else if (ev.type === 'candidate') {
+          const c = typeof ev.candidate === 'string' ? { candidate: ev.candidate, sdpMLineIndex: 0 } : ev.candidate;
+          await pc.addIceCandidate(c);
+        } else if (ev.type === 'error') {
+          fallback(`webrtc: ${ev.message || ev.code}`);
+        }
+      } catch (err) {
+        fallback(`webrtc: ${err.message || err}`);
+      }
     });
-    video.addEventListener('error', () => stills(`video error ${video.error?.code || ''}`));
-    // No picture after 15 s: stay on snapshots.
-    setTimeout(() => { if (!closed && !wrap.classList.contains('playing')) stills('stream did not start in 15 s'); }, 15000);
-  }
+    if (stopRtc && closed) endRtc();
+    waitFor(8000, () => fallback('webrtc gave no picture in 8 s'));
+  };
+
+  // 2. HLS (Safari plays it itself); slower to start.
+  const hls = async () => {
+    if (!video.canPlayType('application/vnd.apple.mpegurl')) throw new Error('no HLS here');
+    way = 'hls';
+    const r = await ctx.stream(e.entity_id);
+    if (closed) return;
+    if (!r?.url) throw new Error('no stream address');
+    video.srcObject = null;
+    video.src = ctx.url(r.url);
+    video.play().catch(() => {});
+    waitFor(20000, () => fallback('hls gave no picture in 20 s'));
+  };
+
+  // 3. Snapshots every 2 s.
+  const fallback = (why) => {
+    if (closed) return;
+    ctx.report?.(`camera ${e.entity_id}: ${why}`);
+    clearTimeout(watchdog);
+    wrap.classList.remove('playing');
+    if (way === 'webrtc') {
+      endRtc();
+      video.srcObject = null;
+      hls().catch((err) => fallback(err.message || String(err)));
+    } else {
+      way = 'stills';
+      stills();
+      badge.title = why;
+    }
+  };
+  video.addEventListener('error', () => { if (way === 'hls') fallback(`video error ${video.error?.code || ''}`); });
+  video.addEventListener('playing', () => ctx.report?.(`camera ${e.entity_id}: live (${way})`), { once: true });
+  webrtc().catch((err) => fallback(err.message || String(err)));
+
   return {
     update: () => {},
     cleanup: () => {
       closed = true;
       clearInterval(timer);
+      clearTimeout(watchdog);
+      endRtc();
       video.pause();
+      video.srcObject = null;
       video.removeAttribute('src');
       video.load(); // stops the download
     },
