@@ -64,18 +64,7 @@ export function tvTile() {
   const el = document.createElement('div');
   el.className = 'tile glass tv-tile';
   el.innerHTML = '<div class="tv-cells"></div>';
-  const wrap = el.querySelector('.tv-cells');
-  tvs().forEach((t) => {
-    const c = document.createElement('div');
-    c.className = 'tv-cell';
-    c.dataset.tv = t.name;
-    c.innerHTML = `<div class="tv-screen"><span class="tv-app"></span>
-        <button class="tv-pw" aria-label="Turn ${t.name} on or off"><i class="mdi mdi-power"></i></button></div>
-      <div class="tv-label"></div><div class="tv-state"></div>`;
-    c.querySelector('.tv-label').textContent = t.short || t.name;
-    c.querySelector('.tv-pw').addEventListener('click', (ev) => { ev.stopPropagation(); power(t, ev.currentTarget); });
-    wrap.appendChild(c);
-  });
+  buildCells(el);
   // Open the remote on the TV that was tapped.
   let tapped = null;
   el.addEventListener('pointerdown', (ev) => { tapped = ev.target.closest('.tv-cell')?.dataset.tv; }, { capture: true });
@@ -84,6 +73,25 @@ export function tvTile() {
   tiles.add(el);
   paint(el);
   return el;
+}
+
+/** One screen per TV that Home Assistant can reach. Rebuilt when one comes or goes
+ * (e.g. a TV that was still reconnecting when the tile was made, after a restart). */
+function buildCells(el) {
+  const wrap = el.querySelector('.tv-cells');
+  const list = tvs();
+  wrap.dataset.names = list.map((t) => t.name).join('|');
+  wrap.replaceChildren(...list.map((t) => {
+    const c = document.createElement('div');
+    c.className = 'tv-cell';
+    c.dataset.tv = t.name;
+    c.innerHTML = `<div class="tv-screen"><span class="tv-app"></span>
+        <button class="tv-pw" aria-label="Turn ${t.name} on or off"><i class="mdi mdi-power"></i></button></div>
+      <div class="tv-label"></div><div class="tv-state"></div>`;
+    c.querySelector('.tv-label').textContent = t.short || t.name;
+    c.querySelector('.tv-pw').addEventListener('click', (ev) => { ev.stopPropagation(); power(t, ev.currentTarget); });
+    return c;
+  }));
 }
 
 async function call(domain, service, data, what) {
@@ -183,6 +191,8 @@ function openRemote(t) {
 function paint(el) {
   if (!el.isConnected && el.dataset.painted) { tiles.delete(el); return; }
   el.dataset.painted = '1';
+  const cells = el.querySelector('.tv-cells');
+  if (cells && cells.dataset.names !== tvs().map((t) => t.name).join('|')) buildCells(el);
   let anyOn = false;
   el.querySelectorAll('.tv-cell').forEach((c) => {
     const t = tvs().find((x) => x.name === c.dataset.tv);
