@@ -440,7 +440,7 @@ function mediaControls(body, e) {
   return paint;
 }
 
-/** A camera, opened: live video (HLS on Safari, else WebRTC through Home Assistant's go2rtc), and
+/** A camera, opened: live video (WebRTC through Home Assistant's go2rtc), and
  * until it plays, or if it can't, a still picture refreshed every 2 seconds. */
 function cameraControls(body, e, sheetParts) {
   sheetParts.sheet.classList.add('wide');
@@ -558,8 +558,10 @@ function cameraControls(body, e, sheetParts) {
     waitFor(20000, () => fallback('hls gave no picture in 20 s'));
   };
 
-  // Order: HLS, then WebRTC, then snapshots every 2 s.
-  const order = [hls, webrtc];
+  // Order: WebRTC, then snapshots every 2 s. Not HLS: Home Assistant's HLS converter can't
+  // cope with the garage camera's timestamps, crashes every minute or so and marks the camera
+  // unavailable each time, until Home Assistant restarts. (hls() is kept for other setups.)
+  const order = [webrtc];
   const next = () => {
     const step = order.shift();
     if (!step) {
