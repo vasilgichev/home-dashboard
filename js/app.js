@@ -977,7 +977,7 @@ function heatingSection() {
   const items = heatingItems();
   if (!items.some((x) => x.units)) return null;
   const el = h('div', 'tile glass heat-section');
-  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><small></small></div><div class="hs-grid"></div>';
+  el.innerHTML = '<div class="hs-head"><i class="mdi mdi-fire"></i><span>Heating</span><em class="hs-outside"></em><span class="hs-sun"></span><small></small></div><div class="hs-grid"></div>';
   const grid = el.querySelector('.hs-grid');
   const outside = el.querySelector('.hs-outside');
   let slots = 0;
@@ -1087,8 +1087,17 @@ function paintHeatReading(c) {
   const temp = inArea.find((e) => e.attributes.device_class === 'temperature' && !Number.isNaN(parseFloat(e.state)));
   const hum = inArea.find((e) => e.attributes.device_class === 'humidity' && !Number.isNaN(parseFloat(e.state)));
   c.querySelector('span').textContent = config.sensorLabels[areaId] || areaName(areaId);
-  c.querySelector('b').textContent = [temp ? `${oneDecimal(temp.state).replace('-', '−')}°` : '', hum ? `${Math.round(parseFloat(hum.state))}%` : '']
+  const ws = config.weatherStation;
+  const station = ws && areaOfEntity(ws.pressure || ws.trend || ws.temperature) === areaId;
+  const p = station && ws.pressure ? parseFloat(state(ws.pressure)?.state) : NaN;
+  const text = [temp ? `${oneDecimal(temp.state).replace('-', '−')}°` : '', hum ? `${Math.round(parseFloat(hum.state))}%` : '', Number.isFinite(p) ? `${Math.round(p)} hPa` : '']
     .filter(Boolean).join(' · ') || '–';
+  const icon = station && stationIcon();
+  const b = c.querySelector('b');
+  b.innerHTML = icon ? `<i class="mdi mdi-${icon}"></i> ` : '';
+  b.append(text);
+  const sun = c.closest('.heat-section')?.querySelector('.hs-sun');
+  if (sun) { const html = sunHtml(); if (sun.innerHTML !== html) sun.innerHTML = html; }
 }
 
 function paintHeatHead(sec) {
@@ -1334,18 +1343,37 @@ const num = (id) => {
   return Number.isFinite(v) ? v : null;
 };
 
+/** The weather station's trend as an icon (sunny, cloudy, rainy…); a moon at night when clear. */
+function stationIcon() {
+  const trend = String(state(config.weatherStation?.trend)?.state || '').toLowerCase();
+  if (!trend || ['unknown', 'unavailable'].includes(trend)) return null;
+  const night = state('sun.sun')?.state === 'below_horizon'
+    || (state('sensor.sun_next_rising') && Date.parse(state('sensor.sun_next_rising').state) < Date.parse(state('sensor.sun_next_setting')?.state));
+  return /storm|thunder|lightning/.test(trend) ? 'weather-lightning' : /snow/.test(trend) ? 'weather-snowy'
+    : /rain/.test(trend) ? 'weather-rainy' : /partly/.test(trend) ? 'weather-partly-cloudy' : /cloud/.test(trend) ? 'weather-cloudy'
+      : /sun|clear/.test(trend) ? (night ? 'weather-night' : 'weather-sunny') : null;
+}
+
+/** Next sunrise and sunset, soonest first: [{ icon, label, time }]. */
+function sunTimes() {
+  const fmt = (iso) => {
+    const d = new Date(iso);
+    return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: use24h() ? '2-digit' : 'numeric', minute: '2-digit', hour12: !use24h() }) : null;
+  };
+  return [[state('sensor.sun_next_rising'), 'mdi-weather-sunset-up', 'Sunrise'], [state('sensor.sun_next_setting'), 'mdi-weather-sunset-down', 'Sunset']]
+    .filter(([e]) => e && fmt(e.state))
+    .sort((a, b) => Date.parse(a[0].state) - Date.parse(b[0].state))
+    .map(([e, icon, label]) => ({ icon, label, time: fmt(e.state) }));
+}
+const sunHtml = () => sunTimes().map((x) => `<span title="${x.label}"><i class="mdi ${x.icon}"></i> ${x.time}</span>`).join('');
+
 /** The garden weather station on the clock face: trend icon, temperature, humidity, pressure. */
 function paintStation(el) {
   const ws = config.weatherStation;
   if (!ws) return;
   const t = num(ws.temperature);
   if (t == null) return;
-  const trend = String(state(ws.trend)?.state || '').toLowerCase();
-  const night = state('sun.sun')?.state === 'below_horizon'
-    || (state('sensor.sun_next_rising') && Date.parse(state('sensor.sun_next_rising').state) < Date.parse(state('sensor.sun_next_setting')?.state));
-  const icon = /storm|thunder|lightning/.test(trend) ? 'weather-lightning' : /snow/.test(trend) ? 'weather-snowy'
-    : /rain/.test(trend) ? 'weather-rainy' : /partly/.test(trend) ? 'weather-partly-cloudy' : /cloud/.test(trend) ? 'weather-cloudy'
-      : /sun|clear/.test(trend) ? (night ? 'weather-night' : 'weather-sunny') : 'thermometer';
+  const icon = stationIcon() || 'thermometer';
   const hum = num(ws.humidity); const p = num(ws.pressure);
   el.innerHTML = `<i class="mdi mdi-${icon}"></i> <span></span>`;
   el.querySelector('span').textContent = [`${Math.round(t)}°`, hum != null ? `${Math.round(hum)}%` : '', p != null ? `${Math.round(p)} hPa` : ''].filter(Boolean).join(' · ');
@@ -1353,15 +1381,7 @@ function paintStation(el) {
 
 /** Bottom right of the clock face: who's home, and the next sunrise and sunset. */
 function paintClockSide(face) {
-  const fmt = (iso) => {
-    const d = new Date(iso);
-    return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: use24h() ? '2-digit' : 'numeric', minute: '2-digit', hour12: !use24h() }) : null;
-  };
-  const rise = state('sensor.sun_next_rising'); const set = state('sensor.sun_next_setting');
-  const sun = [[rise, 'mdi-weather-sunset-up', 'Sunrise'], [set, 'mdi-weather-sunset-down', 'Sunset']]
-    .filter(([e]) => e && fmt(e.state))
-    .sort((a, b) => Date.parse(a[0].state) - Date.parse(b[0].state))
-    .map(([e, icon, label]) => `<span title="${label}"><i class="mdi ${icon}"></i> ${fmt(e.state)}</span>`).join('');
+  const sun = sunHtml();
   const sunEl = face.querySelector('.cs-sun');
   if (sunEl.innerHTML !== sun) sunEl.innerHTML = sun;
   const people = Object.values(store.states).filter((e) => M.domainOf(e.entity_id) === 'person' && visible(e))
@@ -1800,7 +1820,7 @@ async function start() {
       config.tvs = DEMO_TVS;
       config.network = DEMO_NETWORK;
       // The demo's weather station has no room: keep it out of the heating header.
-      config.hiddenEntities = [...config.hiddenEntities, ...Object.values(config.weatherStation || {})];
+      config.hiddenEntities = [...config.hiddenEntities, config.weatherStation?.temperature, config.weatherStation?.humidity].filter(Boolean);
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);
