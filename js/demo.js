@@ -236,6 +236,8 @@ export class DemoConnection extends EventTarget {
     ids.forEach((id) => {
       const rows = [];
       if (id.endsWith('weight')) for (let t = from; t < now; t += 86400) rows.push({ s: String(79.6 - ((t - from) / (now - from)) * 1.2 + Math.sin(t / 50000) * 0.3), lu: t });
+      if (id === 'sensor.internet_download') for (let t = from; t < now; t += 3600) rows.push({ s: String(Math.round(760 + 25 * Math.sin(t / 20000) - (Math.abs(t % 86400 - 72000) < 7200 ? 180 : 0))), lu: t });
+      if (id === 'sensor.internet_upload') for (let t = from; t < now; t += 3600) rows.push({ s: String(Math.round(805 + 12 * Math.cos(t / 15000))), lu: t });
       if (id.endsWith('heart_rate')) for (let t = from; t < now; t += 1800) rows.push({ s: String(Math.round(64 + 14 * Math.max(0, Math.sin(t / 9000)) + (t % 7))), lu: t });
       out[id] = rows;
     });

@@ -1701,7 +1701,7 @@ async function start() {
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
   initAppliances({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
-  initNetwork({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
+  initNetwork({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress, history: (ids, start) => store.conn.history(ids, start) });
   initTVs({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
   initHealth({ config, state, history: (ids, start) => store.conn.history(ids, start) });
   $('#rooms-btn').addEventListener('click', openRooms);

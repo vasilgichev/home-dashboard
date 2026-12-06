@@ -4,6 +4,8 @@
 
 let ctx = null;
 const tiles = new Set();
+const HOURS = 24; // how far back the tile's speed graph goes
+const hist = { down: [], up: [], loaded: 0 }; // [{ t: ms, v: Mbps }] oldest first
 
 const live = (e) => e && !['unavailable', 'unknown', ''].includes(e.state);
 const n = (id) => {
@@ -38,8 +40,8 @@ function guest() {
 export function networkTile() {
   const el = document.createElement('div');
   el.className = 'tile glass acc net-tile';
-  el.innerHTML = '<div class="t-icon"><i class="mdi"></i><span class="net-badge" title="Guest Wi-Fi on"><i class="mdi mdi-account-multiple"></i></span></div>'
-    + '<div class="t-name">Network</div><div class="t-sub"></div>';
+  el.innerHTML = '<div class="net-info"><div class="t-icon"><i class="mdi"></i><span class="net-badge" title="Guest Wi-Fi on"><i class="mdi mdi-account-multiple"></i></span></div>'
+    + '<div class="t-name">Network</div><div class="t-sub"></div></div><div class="net-graph"></div>';
   ctx.bindPress(el, { onTap: openDetails, onLong: openDetails });
   tiles.add(el);
   paint(el);
@@ -103,6 +105,59 @@ function speedSource(c) {
   const srv = ctx.state(c.download)?.attributes.server;
   return srv?.location ? ` by Speedtest · ${srv.location}` : ' by Speedtest';
 }
+/** Mbps from a recorded value, in the unit the sensor reports now. */
+const toMbps = (id, v) => {
+  const unit = (ctx.state(id)?.attributes.unit_of_measurement || 'Mbit/s').toLowerCase();
+  return unit.startsWith('g') ? v * 1000 : unit.startsWith('k') ? v / 1000 : v;
+};
+
+/** Download and upload over the last day, one line each. */
+function speedGraph() {
+  const now = Date.now(); const t0 = now - HOURS * 3600000;
+  const down = hist.down.filter((p) => p.t >= t0);
+  const up = hist.up.filter((p) => p.t >= t0);
+  if (down.length + up.length < 3) return '<div class="net-graph-empty">The speed graph fills in as tests run</div>';
+  const W = 200; const H = 100; const P = 4;
+  const all = [...down, ...up].map((p) => p.v);
+  const top = Math.max(...all, 1); const bottom = Math.min(...all);
+  // Zoom to the data (so a dip shows), but never so far that small wobbles look dramatic.
+  const spread = Math.max(top - bottom, top * 0.25);
+  const hi = top + spread * 0.12; const lo = Math.max(0, top - spread * 1.3);
+  const x = (t) => P + ((t - t0) / (now - t0)) * (W - 2 * P);
+  const y = (v) => P + (1 - (v - lo) / (hi - lo)) * (H - 2 * P);
+  const path = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const area = (pts) => (pts.length > 1 ? `${path(pts)}L${x(pts[pts.length - 1].t).toFixed(1)},${H}L${x(pts[0].t).toFixed(1)},${H}Z` : '');
+  const dot = (pts, k) => {
+    const p = pts[pts.length - 1];
+    return p ? `<span class="net-g-dot net-${k}" style="left:${((x(p.t) / W) * 100).toFixed(1)}%;top:${((y(p.v) / H) * 100).toFixed(1)}%"></span>` : '';
+  };
+  const low = Math.min(...down.map((p) => p.v));
+  return `<div class="net-g-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+      <path class="net-g-area" d="${area(down)}"/>
+      <path class="net-g-line net-up" d="${path(up)}" vector-effect="non-scaling-stroke"/>
+      <path class="net-g-line net-down" d="${path(down)}" vector-effect="non-scaling-stroke"/>
+    </svg>${dot(up, 'up')}${dot(down, 'down')}</div>
+    <div class="net-g-foot"><span>${HOURS} h</span><span>${down.length ? `↓ low ${fmtSpeed(low)}` : ''}</span></div>`;
+}
+
+async function loadHistory() {
+  const c = cfg();
+  const ids = [c.download, c.upload].filter(Boolean);
+  if (!ids.length || !ctx.history) return;
+  hist.loaded = Date.now();
+  try {
+    const rows = await ctx.history(ids, new Date(Date.now() - HOURS * 3600000));
+    const pts = (id) => (rows?.[id] || [])
+      .map((r) => ({ t: (r.lu ?? r.lc) * 1000, v: toMbps(id, parseFloat(r.s)) }))
+      .filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
+    hist.down = pts(c.download);
+    hist.up = c.upload ? pts(c.upload) : [];
+  } catch (err) {
+    console.warn('Network speed history failed', err);
+  }
+  tiles.forEach(paint);
+}
+
 const fmtSpeed = (v) => (v == null ? '–' : v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} Gbps` : `${Math.round(v)} Mbps`);
 
 // The Wi-Fi networks and their bands (main, IoT, guest), each band a Deco switch.
@@ -189,9 +244,15 @@ function paint(el) {
       // Short lines: ↓ 775 Mbps / ↑ 809 Mbps / Ping 1.2 ms
       const ping = parseFloat(ctx.state(c.ping)?.state);
       const pingText = Number.isFinite(ping) ? `Ping ${ping < 10 ? Math.round(ping * 10) / 10 : Math.round(ping)} ms` : null;
-      sub.replaceChildren(...[`↓ ${fmtSpeed(down)}`, up != null ? `↑ ${fmtSpeed(up)}` : null, pingText].filter(Boolean).map((t) => {
+      sub.replaceChildren(...[['↓', fmtSpeed(down)], ['↑', up != null ? fmtSpeed(up) : null], ['', pingText]].filter(([, t]) => t).map(([arrow, t]) => {
         const line = document.createElement('span');
-        line.textContent = t;
+        if (arrow) {
+          const a = document.createElement('b');
+          a.className = arrow === '↓' ? 'net-down' : 'net-up';
+          a.textContent = `${arrow} `;
+          line.append(a);
+        }
+        line.append(t);
         return line;
       }));
     } else {
@@ -199,6 +260,8 @@ function paint(el) {
         : inet === 'unknown' ? 'No router data' : total != null ? `${total} devices` : 'Online';
     }
     el.title = guestOn ? 'Guest Wi-Fi is on' : '';
+    if (!hist.loaded) loadHistory();
+    el.querySelector('.net-graph').innerHTML = speedGraph();
     return;
   }
 
@@ -260,9 +323,18 @@ function paint(el) {
 export function networkStateChanged(id) {
   if (!ctx || !tiles.size) return;
   const c = cfg();
+  const add = (key, sensor) => {
+    const v = id === sensor && mbps(sensor);
+    if (v == null || v === false) return;
+    hist[key].push({ t: Date.now(), v });
+    while (hist[key].length && hist[key][0].t < Date.now() - HOURS * 3600000) hist[key].shift();
+  };
+  add('down', c.download);
+  add('up', c.upload);
   if ([c.internet, c.clients, c.wifi, c.wired, c.iot, c.guests, c.cpu, c.memory, c.connection, ...allIds(ctx.config.network || {}), ...(c.guest || [])].includes(id)) tiles.forEach(paint);
 }
 
 export function initNetwork(context) {
   ctx = context;
+  setInterval(loadHistory, 30 * 60_000);
 }
