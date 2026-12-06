@@ -23,7 +23,7 @@ window.DASHBOARD_CONFIG = {
   //   'clock', 'home', 'climate', 'lights', 'security', 'cameras',
   //   'media' (Speakers & TVs), 'water', 'other' (switches, blinds, etc.),
   //   'rooms' (adds one face per room, if you also want those)
-  faces: ['clock', 'home', 'health', 'climate', 'lights', 'cameras', 'water'], // add 'security', 'other' or 'media' to bring those back
+  faces: ['clock', 'home', 'health', 'shopping', 'climate', 'lights', 'cameras', 'water'], // add 'security', 'other' or 'media' to bring those back
 
   // Face to return to after no one has touched the screen for idleSeconds (0 = never).
   startFace: 'clock',
@@ -59,6 +59,7 @@ window.DASHBOARD_CONFIG = {
       short: 'Dishes', // under its ring on the tile
       kind: 'dishwasher',
       status: 'sensor.bistritsa_dishwasher_operation_state',
+      door: 'sensor.bistritsa_dishwasher_door',
       finish: 'sensor.bistritsa_dishwasher_programme_finish_time',
       progress: 'sensor.bistritsa_dishwasher_programme_progress',
     },
@@ -79,6 +80,7 @@ window.DASHBOARD_CONFIG = {
       remaining: 'sensor.washing_machine_remaining_time',
       elapsed: 'sensor.washing_machine_elapsed_time',
       problem: 'binary_sensor.washing_machine_problem',
+      door: 'binary_sensor.washing_machine_door',
       notice: 'binary_sensor.washing_machine_notification_active',
     },
     {
@@ -90,6 +92,7 @@ window.DASHBOARD_CONFIG = {
       remaining: 'sensor.tumble_dryer_remaining_time',
       elapsed: 'sensor.tumble_dryer_elapsed_time',
       problem: 'binary_sensor.tumble_dryer_problem',
+      door: 'binary_sensor.tumble_dryer_door',
       notice: 'binary_sensor.tumble_dryer_notification_active',
     },
     {
@@ -102,6 +105,12 @@ window.DASHBOARD_CONFIG = {
       notice: 'binary_sensor.coffee_system_notification_active',
       power: 'switch.coffee_system_power', // power button in the Appliances panel
       remote: 'binary_sensor.coffee_system_remote_control',
+      // Miele's care counters, shown in the Appliances panel.
+      counters: [
+        { name: 'Descaling', entity: 'sensor.coffee_system_descaling_cycles' },
+        { name: 'Degreasing', entity: 'sensor.coffee_system_degreasing_cycles' },
+        { name: 'Milk pipes', entity: 'sensor.coffee_system_milk_pipework_cleaning_cycles' },
+      ],
     },
   ],
 
@@ -190,7 +199,14 @@ window.DASHBOARD_CONFIG = {
   // (power, keys, apps); player = its Google Cast player (what's playing); volume = a
   // soundbar to turn up and down instead of the TV's own volume.
   tvs: [
-    { name: 'Living Room TV', short: 'Living Room', remote: 'remote.living_room_tv', player: 'media_player.living_room_tv', volume: 'media_player.sonos_living_room', volumeName: 'Sonos' },
+    { name: 'Living Room TV', short: 'Living Room', remote: 'remote.living_room_tv', player: 'media_player.living_room_tv', volume: 'media_player.sonos_living_room', volumeName: 'Sonos',
+      // Sound settings of the Sonos Arc, as buttons in the remote.
+      sound: [
+        { name: 'Night sound', icon: 'mdi-weather-night', entity: 'switch.sonos_living_room_night_sound' },
+        { name: 'Speech', icon: 'mdi-account-voice', entity: 'switch.sonos_living_room_speech_enhancement' },
+        { name: 'Subwoofer', icon: 'mdi-speaker', entity: 'switch.sonos_living_room_subwoofer_enabled' },
+        { name: 'Surround', icon: 'mdi-surround-sound', entity: 'switch.sonos_living_room_surround_enabled' },
+      ] },
     { name: 'Viki’s TV', short: 'Viki', remote: 'remote.vikis_tv', player: 'media_player.vikis_tv_cast' },
   ],
 
@@ -219,7 +235,21 @@ window.DASHBOARD_CONFIG = {
     download: ['sensor.internet_download', 'sensor.fast_com_download'],
     upload: 'sensor.internet_upload',
     ping: 'sensor.internet_ping',
+    // What's going through the router right now (UPnP), on the tile.
+    traffic: { download: 'sensor.be65pro_download_speed', upload: 'sensor.be65pro_upload_speed' },
+    reboot: 'button.reboot', // "Restart router" in the panel (asks for a second tap)
   },
+
+  // Garden weather station, on the clock face.
+  weatherStation: {
+    temperature: 'sensor.garden_weather_station_temperature',
+    humidity: 'sensor.garden_weather_station_humidity',
+    pressure: 'sensor.garden_weather_station_pressure',
+    trend: 'sensor.garden_weather_station_weather_trend',
+  },
+
+  // Shopping face: a Home Assistant to-do list.
+  shoppingList: 'todo.shopping_list',
 
   // Health face: Apple Health numbers sent by the Home Assistant app on the iPhone
   // (Settings › Companion App › Labs › Apple Health). kind: steps (with a daily goal),

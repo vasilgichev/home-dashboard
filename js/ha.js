@@ -281,6 +281,8 @@ export class HAConnection extends EventTarget {
       minimal_response: true, no_attributes: true, significant_changes_only: false,
     });
   }
+  /** A to-do list's items: { items: [{ uid, summary, status }] }. */
+  todoItems(entityId) { return this.send({ type: 'todo/item/list', entity_id: entityId }); }
   getAreas() { return this.send({ type: 'config/area_registry/list' }); }
   getDevices() { return this.send({ type: 'config/device_registry/list' }); }
   getEntityRegistry() { return this.send({ type: 'config/entity_registry/list' }); }

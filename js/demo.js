@@ -126,6 +126,25 @@ const ENTITIES = [
   e('sensor.internet_download', '775.3', { friendly_name: 'Internet Download', unit_of_measurement: 'Mbit/s', server: { name: 'GSL Networks', location: 'Sofia', country: 'Bulgaria' } }, null),
   e('sensor.internet_upload', '809.2', { friendly_name: 'Internet Upload', unit_of_measurement: 'Mbit/s' }, null),
   e('sensor.internet_ping', '1.2', { friendly_name: 'Internet Ping', unit_of_measurement: 'ms' }, null),
+  e('sensor.be65pro_download_speed', '4120', { friendly_name: 'Router Download speed', unit_of_measurement: 'KiB/s', device_class: 'data_rate' }, null),
+  e('sensor.be65pro_upload_speed', '310', { friendly_name: 'Router Upload speed', unit_of_measurement: 'KiB/s', device_class: 'data_rate' }, null),
+  e('button.reboot', 'unknown', { friendly_name: 'Reboot', device_class: 'restart' }, null),
+  e('sensor.garden_weather_station_temperature', '-0.4', { friendly_name: 'Garden Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, null),
+  e('sensor.garden_weather_station_humidity', '58', { friendly_name: 'Garden Humidity', device_class: 'humidity', unit_of_measurement: '%' }, null),
+  e('sensor.garden_weather_station_pressure', '1023.3', { friendly_name: 'Garden Pressure', device_class: 'pressure', unit_of_measurement: 'hPa' }, null),
+  e('sensor.garden_weather_station_weather_trend', 'sunny', { friendly_name: 'Garden Weather trend', device_class: 'enum' }, null),
+  e('sensor.sun_next_rising', new Date(new Date().setHours(31, 46, 0, 0)).toISOString(), { friendly_name: 'Sun Next rising', device_class: 'timestamp' }, null),
+  e('sensor.sun_next_setting', new Date(new Date().setHours(16, 58, 0, 0)).toISOString(), { friendly_name: 'Sun Next setting', device_class: 'timestamp' }, null),
+  e('person.vasil', 'home', { friendly_name: 'Vasil' }, null),
+  e('person.viki', 'not_home', { friendly_name: 'Viki' }, null),
+  e('todo.shopping_list', '3', { friendly_name: 'Shopping List' }, null),
+  e('switch.sonos_night', 'off', { friendly_name: 'Night sound' }, null),
+  e('switch.sonos_speech', 'on', { friendly_name: 'Speech enhancement' }, null),
+  e('switch.sonos_sub', 'on', { friendly_name: 'Subwoofer enabled' }, null),
+  e('switch.sonos_surround', 'on', { friendly_name: 'Surround enabled' }, null),
+  e('binary_sensor.miele_dryer_door', 'on', { friendly_name: 'Dryer Door', device_class: 'door' }, null),
+  e('sensor.coffee_descaling', '0', { friendly_name: 'Descaling cycles' }, null),
+  e('sensor.coffee_degreasing', '4', { friendly_name: 'Degreasing cycles' }, null),
   e('sensor.deco_cpu', '4', { friendly_name: 'CPU used', unit_of_measurement: '%' }, null),
   e('sensor.deco_mem', '54', { friendly_name: 'Memory used', unit_of_measurement: '%' }, null),
   e('switch.wifi_2_4g', 'on', { friendly_name: 'WIFI 2.4G' }, null),
@@ -176,12 +195,18 @@ export const DEMO_APPLIANCES = [
   { name: 'Dishwasher', short: 'Dishes', kind: 'dishwasher', status: 'sensor.dishwasher_state', finish: 'sensor.dishwasher_finish', progress: 'sensor.dishwasher_progress' },
   { name: 'LG Washer', short: 'LG', kind: 'washer', status: 'sensor.lg_washer_status', remaining: 'sensor.lg_washer_remaining', total: 'sensor.lg_washer_total' },
   { name: 'Miele Washer', short: 'Miele', kind: 'washer', status: 'sensor.miele_washer' },
-  { name: 'Coffee Machine', short: 'Coffee', kind: 'coffee', status: 'sensor.coffee', notice: 'binary_sensor.coffee_notice', power: 'switch.coffee_power' },
-  { name: 'Miele Dryer', short: 'Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
+  { name: 'Coffee Machine', short: 'Coffee', kind: 'coffee', status: 'sensor.coffee', notice: 'binary_sensor.coffee_notice', power: 'switch.coffee_power', counters: [{ name: 'Descaling', entity: 'sensor.coffee_descaling' }, { name: 'Degreasing', entity: 'sensor.coffee_degreasing' }] },
+  { name: 'Miele Dryer', short: 'Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed', door: 'binary_sensor.miele_dryer_door' },
 ];
 
 export const DEMO_TVS = [
-  { name: 'Living Room TV', short: 'Living Room', remote: 'remote.lr_tv', player: 'media_player.lr_tv_cast', volume: 'media_player.living_room_speaker', volumeName: 'Sonos' },
+  { name: 'Living Room TV', short: 'Living Room', remote: 'remote.lr_tv', player: 'media_player.lr_tv_cast', volume: 'media_player.living_room_speaker', volumeName: 'Sonos',
+    sound: [
+      { name: 'Night sound', icon: 'mdi-weather-night', entity: 'switch.sonos_night' },
+      { name: 'Speech', icon: 'mdi-account-voice', entity: 'switch.sonos_speech' },
+      { name: 'Subwoofer', icon: 'mdi-speaker', entity: 'switch.sonos_sub' },
+      { name: 'Surround', icon: 'mdi-surround-sound', entity: 'switch.sonos_surround' },
+    ] },
   { name: 'Viki’s TV', short: 'Viki', remote: 'remote.vikis_tv', player: 'media_player.vikis_tv_cast' },
 ];
 
@@ -191,6 +216,8 @@ export const DEMO_NETWORK = {
   cpu: 'sensor.deco_cpu', memory: 'sensor.deco_mem',
   guest: ['switch.guest_wifi_2_4g', 'switch.guest_wifi_5g', 'switch.guest_wifi_6g'],
   download: 'sensor.internet_download', upload: 'sensor.internet_upload', ping: 'sensor.internet_ping',
+  traffic: { download: 'sensor.be65pro_download_speed', upload: 'sensor.be65pro_upload_speed' },
+  reboot: 'button.reboot',
   wifiNetworks: [
     { name: 'Wi-Fi', icon: 'mdi-wifi', careful: true, clients: 'sensor.deco_wifi', switches: ['switch.wifi_2_4g', 'switch.wifi_5g', 'switch.wifi_6g'] },
     { name: 'IoT Wi-Fi', icon: 'mdi-home-automation', clients: 'sensor.deco_iot', switches: ['switch.iot_wifi_2_4g', 'switch.iot_wifi_5g', 'switch.iot_wifi_6g'] },
@@ -243,6 +270,16 @@ export class DemoConnection extends EventTarget {
     });
     return out;
   }
+  async todoItems(id) {
+    this.todo ||= [
+      { uid: '1', summary: 'Milk', status: 'needs_action' },
+      { uid: '2', summary: 'Coffee beans', status: 'needs_action' },
+      { uid: '3', summary: 'Dishwasher salt', status: 'needs_action' },
+      { uid: '4', summary: 'Bread', status: 'completed' },
+    ];
+    return { items: structuredClone(this.todo) };
+  }
+
   async getStates() { return [...this.states.values()].map((s) => structuredClone(s)); }
   async getAreas() { return AREAS; }
   async getDevices() { return []; }
@@ -378,6 +415,10 @@ export class DemoConnection extends EventTarget {
       case 'media_player.turn_off': return this.set(id, 'off');
       case 'media_player.volume_set': return this.set(id, null, { volume_level: data.volume_level });
       case 'media_player.volume_mute': return this.set(id, null, { is_volume_muted: data.is_volume_muted });
+      case 'todo.add_item': this.todo.unshift({ uid: String(Date.now()), summary: data.item, status: 'needs_action' }); return this.set(id, String(this.todo.filter((t) => t.status === 'needs_action').length));
+      case 'todo.update_item': { const t = this.todo.find((x) => x.uid === data.item || x.summary === data.item); if (t) t.status = data.status; return this.set(id, String(this.todo.filter((x) => x.status === 'needs_action').length)); }
+      case 'todo.remove_completed_items': this.todo = this.todo.filter((x) => x.status !== 'completed'); return this.set(id, String(this.todo.filter((x) => x.status === 'needs_action').length));
+      case 'button.press': return this.set(id, new Date().toISOString());
       case 'remote.turn_on': return this.set(id, 'on', data.activity ? { current_activity: data.activity } : {});
       case 'remote.turn_off': return this.set(id, 'off', { current_activity: '' });
       case 'media_player.media_next_track':

@@ -13,6 +13,7 @@ const { initAppliances, appliancesTile, appliancesEnabled, appliancesStateChange
 const { initNetwork, networkTile, networkEnabled, networkStateChanged } = await import(`./network.js${v}`);
 const { initTVs, tvTile, tvsEnabled, tvStateChanged } = await import(`./tv.js${v}`);
 const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
+const { initShopping, shoppingEnabled, shoppingPage, shoppingStateChanged } = await import(`./shopping.js${v}`);
 
 const config = {
   title: 'My Home',
@@ -805,6 +806,7 @@ function buildPages() {
     else if (face === 'rooms') rooms().forEach((r) => pages.push({ id: `room:${r.id}`, type: 'room', areaId: r.id, label: r.name }));
     else if (face === 'cameras' && cameras().length) pages.push({ id: 'cameras', type: 'cameras', label: 'Cameras' });
     else if (face === 'health' && healthEnabled()) pages.push({ id: 'health', type: 'health', label: 'Health' });
+    else if (face === 'shopping' && shoppingEnabled()) pages.push({ id: 'shopping', type: 'shopping', label: 'Shopping' });
     else if (CATEGORY_FACES[face] && categoryHasContent(face)) pages.push({ id: face, type: 'category', cat: face, label: CATEGORY_FACES[face].label });
   }
   if (!pages.length) pages.push({ id: 'home', type: 'home', label: config.title });
@@ -820,7 +822,7 @@ const CATEGORY_FACES = {
   water: { label: 'Water', icon: 'mdi-water' },
   other: { label: 'Other', icon: 'mdi-dots-grid' },
 };
-const PAGE_ICONS = { clock: 'mdi-clock-outline', home: 'mdi-home', cameras: 'mdi-cctv', room: 'mdi-door-open', health: 'mdi-heart-pulse' };
+const PAGE_ICONS = { clock: 'mdi-clock-outline', home: 'mdi-home', cameras: 'mdi-cctv', room: 'mdi-door-open', health: 'mdi-heart-pulse', shopping: 'mdi-cart-outline' };
 const pageIcon = (p) => (p.type === 'category' ? CATEGORY_FACES[p.cat].icon : PAGE_ICONS[p.type]);
 
 function roomRank() {
@@ -1147,7 +1149,8 @@ function renderPage(page) {
     sec.innerHTML = `
       <div class="photo-layer"></div>
       <div class="big-clock"><span class="hh"></span><span class="mm"></span></div>
-      <div class="clock-info"><div class="ci-date"></div><div class="ci-weather"></div></div>`;
+      <div class="clock-info"><div class="ci-date"></div><div class="ci-weather"></div></div>
+      <div class="clock-side"><div class="cs-people"></div><div class="cs-sun"></div></div>`;
     bindPress(sec, { onTap: () => goToPage(store.pages.findIndex((p) => p.type !== 'clock')) });
     setupPhotos(sec.querySelector('.photo-layer'));
     return sec;
@@ -1194,6 +1197,11 @@ function renderPage(page) {
     inner.insertBefore(head, grid);
     grid.className = 'hl-grid';
     healthCards(grid);
+  } else if (page.type === 'shopping') {
+    const head = h('header', 'page-head', '<h1>Shopping</h1><div class="page-sub"></div>');
+    inner.insertBefore(head, grid);
+    grid.className = 'sh-page';
+    shoppingPage(grid);
   }
   return sec;
 }
@@ -1301,11 +1309,15 @@ function tickClock() {
     face.querySelector('.ci-date').textContent = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
     const w = weatherEntity();
     face.querySelector('.ci-weather').innerHTML = '';
-    if (w) {
+    const station = config.weatherStation && num(config.weatherStation.temperature) != null;
+    if (station) {
+      paintStation(face.querySelector('.ci-weather'));
+    } else if (w) {
       const [icon, label] = weatherInfo(w);
       face.querySelector('.ci-weather').innerHTML = `<i class="mdi mdi-${icon}"></i> <span></span>`;
       face.querySelector('.ci-weather span').textContent = `${w.attributes.temperature != null ? `${Math.round(w.attributes.temperature)}° ` : ''}${label}`;
     }
+    paintClockSide(face);
   }
   const sec = now.getSeconds();
   const min = now.getMinutes() + sec / 60;
@@ -1315,6 +1327,57 @@ function tickClock() {
     el.querySelector('.minute').setAttribute('transform', `rotate(${min * 6} 50 50)`);
     el.querySelector('.second').setAttribute('transform', `rotate(${sec * 6} 50 50)`);
   });
+}
+
+const num = (id) => {
+  const v = parseFloat(state(id)?.state);
+  return Number.isFinite(v) ? v : null;
+};
+
+/** The garden weather station on the clock face: trend icon, temperature, humidity, pressure. */
+function paintStation(el) {
+  const ws = config.weatherStation;
+  if (!ws) return;
+  const t = num(ws.temperature);
+  if (t == null) return;
+  const trend = String(state(ws.trend)?.state || '').toLowerCase();
+  const night = state('sun.sun')?.state === 'below_horizon'
+    || (state('sensor.sun_next_rising') && Date.parse(state('sensor.sun_next_rising').state) < Date.parse(state('sensor.sun_next_setting')?.state));
+  const icon = /storm|thunder|lightning/.test(trend) ? 'weather-lightning' : /snow/.test(trend) ? 'weather-snowy'
+    : /rain/.test(trend) ? 'weather-rainy' : /partly/.test(trend) ? 'weather-partly-cloudy' : /cloud/.test(trend) ? 'weather-cloudy'
+      : /sun|clear/.test(trend) ? (night ? 'weather-night' : 'weather-sunny') : 'thermometer';
+  const hum = num(ws.humidity); const p = num(ws.pressure);
+  el.innerHTML = `<i class="mdi mdi-${icon}"></i> <span></span>`;
+  el.querySelector('span').textContent = [`${Math.round(t)}°`, hum != null ? `${Math.round(hum)}%` : '', p != null ? `${Math.round(p)} hPa` : ''].filter(Boolean).join(' · ');
+}
+
+/** Bottom right of the clock face: who's home, and the next sunrise and sunset. */
+function paintClockSide(face) {
+  const fmt = (iso) => {
+    const d = new Date(iso);
+    return Number.isFinite(d.getTime()) ? d.toLocaleTimeString([], { hour: use24h() ? '2-digit' : 'numeric', minute: '2-digit', hour12: !use24h() }) : null;
+  };
+  const rise = state('sensor.sun_next_rising'); const set = state('sensor.sun_next_setting');
+  const sun = [[rise, 'mdi-weather-sunset-up', 'Sunrise'], [set, 'mdi-weather-sunset-down', 'Sunset']]
+    .filter(([e]) => e && fmt(e.state))
+    .sort((a, b) => Date.parse(a[0].state) - Date.parse(b[0].state))
+    .map(([e, icon, label]) => `<span title="${label}"><i class="mdi ${icon}"></i> ${fmt(e.state)}</span>`).join('');
+  const sunEl = face.querySelector('.cs-sun');
+  if (sunEl.innerHTML !== sun) sunEl.innerHTML = sun;
+  const people = Object.values(store.states).filter((e) => M.domainOf(e.entity_id) === 'person' && visible(e))
+    .sort((a, b) => (a.attributes.friendly_name || '').localeCompare(b.attributes.friendly_name || ''));
+  const key = people.map((p) => `${p.entity_id}=${p.state}`).join();
+  const pe = face.querySelector('.cs-people');
+  if (pe.dataset.key === key) return;
+  pe.dataset.key = key;
+  pe.replaceChildren(...people.map((p) => {
+    const home = p.state === 'home';
+    const away = p.state === 'not_home' || p.state === 'unknown';
+    const c = h('span', `cs-person${home ? ' home' : ''}`, `<i class="mdi ${home ? 'mdi-home' : 'mdi-map-marker-outline'}"></i> <b></b> <em></em>`);
+    c.querySelector('b').textContent = p.attributes.friendly_name || p.entity_id.split('.')[1];
+    c.querySelector('em').textContent = home ? 'Home' : away ? 'Away' : p.state;
+    return c;
+  }));
 }
 
 function setupPhotos(layer) {
@@ -1364,6 +1427,7 @@ function onStateChanged(event) {
   musicStateChanged(id);
   appliancesStateChanged(id);
   healthStateChanged(id);
+  shoppingStateChanged(id);
   tvStateChanged(id);
   networkStateChanged(id);
   queueRefresh();
@@ -1704,6 +1768,7 @@ async function start() {
   initNetwork({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress, history: (ids, start) => store.conn.history(ids, start) });
   initTVs({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
   initHealth({ config, state, history: (ids, start) => store.conn.history(ids, start) });
+  initShopping({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, todoItems: (id) => store.conn.todoItems(id) });
   $('#rooms-btn').addEventListener('click', openRooms);
   const pager = $('#pager');
   pager.addEventListener('scroll', () => {
@@ -1734,6 +1799,8 @@ async function start() {
       config.health = DEMO_HEALTH;
       config.tvs = DEMO_TVS;
       config.network = DEMO_NETWORK;
+      // The demo's weather station has no room: keep it out of the heating header.
+      config.hiddenEntities = [...config.hiddenEntities, ...Object.values(config.weatherStation || {})];
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);

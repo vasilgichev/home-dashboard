@@ -159,6 +159,7 @@ function openRemote(t) {
           </div>
         </div>
       </div>
+      <div class="tv-sound"></div>
       <div class="tv-apps">${FAVOURITES.map((a) => `<button data-app="${a.app}"><i class="mdi ${a.icon}"></i><span>${a.name}</span></button>`).join('')}</div>`;
     el.querySelectorAll('.tv-pick button').forEach((b) => {
       b.textContent = b.dataset.tv;
@@ -203,6 +204,7 @@ function paint(el) {
     el.querySelector('.tv-big-pw').classList.toggle('on', d.on);
     el.querySelector('.tv-now-app').textContent = d.on ? (d.text === 'On' ? `${t.name} is on` : d.text) : `${t.name} is off`;
     el.querySelector('.tv-now-detail').textContent = d.on ? d.detail : 'Tap the power button to switch it on';
+    paintSound(el.querySelector('.tv-sound'), t);
     const hasRemote = live(ctx.state(t.remote));
     el.classList.toggle('no-remote', !hasRemote);
     el.classList.toggle('off', !d.on);
@@ -213,9 +215,32 @@ function paint(el) {
   }
 }
 
+/** The soundbar's settings (Night sound, Speech…), one button each, for the TV shown. */
+function paintSound(wrap, t) {
+  const list = (t.sound || []).filter((x) => live(ctx.state(x.entity)));
+  if (wrap.dataset.tv !== t.name || wrap.children.length !== list.length) {
+    wrap.dataset.tv = t.name;
+    wrap.replaceChildren(...list.map((x) => {
+      const b = document.createElement('button');
+      b.dataset.entity = x.entity;
+      b.innerHTML = `<i class="mdi ${x.icon || 'mdi-tune'}"></i><span></span>`;
+      b.querySelector('span').textContent = x.name;
+      b.addEventListener('click', async () => {
+        const on = ctx.state(x.entity)?.state === 'on';
+        if (await call('switch', on ? 'turn_off' : 'turn_on', { entity_id: x.entity }, t.volumeName || 'The soundbar')) {
+          ctx.toast(`${x.name} ${on ? 'off' : 'on'}`);
+        }
+      });
+      return b;
+    }));
+  }
+  wrap.hidden = !list.length;
+  wrap.querySelectorAll('button').forEach((b) => b.classList.toggle('on', ctx.state(b.dataset.entity)?.state === 'on'));
+}
+
 export function tvStateChanged(id) {
   if (!ctx || !tiles.size) return;
-  if ((ctx.config.tvs || []).some((t) => [t.remote, t.player, t.volume].includes(id))) tiles.forEach(paint);
+  if ((ctx.config.tvs || []).some((t) => [t.remote, t.player, t.volume, ...(t.sound || []).map((x) => x.entity)].includes(id))) tiles.forEach(paint);
 }
 
 export function initTVs(context) {

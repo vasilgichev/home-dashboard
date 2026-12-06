@@ -201,7 +201,7 @@ function openDetails() {
       r.dataset.status = a.status;
       r.dataset.kind = a.kind || '';
       r.innerHTML = `<div class="ap-icon"><i class="mdi ${iconOf(a)}"></i></div>
-        <div class="ap-text"><div class="ap-name"></div><div class="ap-sub"></div><div class="ap-bar"><span></span></div></div>
+        <div class="ap-text"><div class="ap-name"></div><div class="ap-sub"></div><div class="ap-extra"></div><div class="ap-bar"><span></span></div></div>
         <div class="ap-end"></div>`;
       r.querySelector('.ap-name').textContent = a.name;
       if (a.power) {
@@ -269,16 +269,35 @@ function paint(el) {
     bar.hidden = d.prog == null;
     if (d.prog != null) bar.firstElementChild.style.width = `${d.prog}%`;
     r.querySelector('.ap-end').textContent = d.ends ? fmtClock(d.ends) : '';
+    paintExtra(r.querySelector('.ap-extra'), a);
     const pw = r.querySelector('.ap-power');
     if (pw) pw.classList.toggle('on', ctx.state(a.power)?.state === 'on');
   });
   el.classList.toggle('active', busy > 0);
 }
 
+/** Door open, and the machine's care counters (Miele coffee: descaling, degreasing…). */
+function paintExtra(wrap, a) {
+  const chips = [];
+  const door = a.door && ctx.state(a.door);
+  if (door && ['on', 'open'].includes(String(door.state).toLowerCase())) chips.push({ icon: 'mdi-door-open', text: 'Door open' });
+  (a.counters || []).forEach((c) => {
+    const v = ctx.state(c.entity)?.state;
+    if (v != null && !['unknown', 'unavailable'].includes(v)) chips.push({ text: `${c.name} ${Math.round(parseFloat(v)) || v}` });
+  });
+  wrap.hidden = !chips.length;
+  wrap.replaceChildren(...chips.map((c) => {
+    const s = document.createElement('span');
+    if (c.icon) s.innerHTML = `<i class="mdi ${c.icon}"></i> `;
+    s.append(c.text);
+    return s;
+  }));
+}
+
 /** Called for every state change: repaint if it is one of ours. */
 export function appliancesStateChanged(id) {
   if (!ctx || !tiles.size) return;
-  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice, a.power, a.remote].includes(id));
+  const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice, a.power, a.remote, a.door, ...(a.counters || []).map((c) => c.entity)].includes(id));
   if (ours) tiles.forEach(paint);
 }
 

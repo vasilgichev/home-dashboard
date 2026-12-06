@@ -16,9 +16,9 @@ const n = (id) => {
 const pick = (v) => [].concat(v || []).find((id) => ctx.state(id)) || null;
 const cfg = () => {
   const c = ctx?.config.network || {};
-  return { ...c, download: pick(c.download), upload: pick(c.upload), ping: pick(c.ping) };
+  return { ...c, download: pick(c.download), upload: pick(c.upload), ping: pick(c.ping), traffic: c.traffic || {} };
 };
-const allIds = (c) => [c.download, c.upload, c.ping, ...(c.wifiNetworks || []).flatMap((w) => w.switches || [])].flatMap((v) => [].concat(v || []));
+const allIds = (c) => [c.download, c.upload, c.ping, c.reboot, c.traffic?.download, c.traffic?.upload, ...(c.wifiNetworks || []).flatMap((w) => w.switches || [])].flatMap((v) => [].concat(v || []));
 
 export function networkEnabled() {
   const c = cfg();
@@ -67,13 +67,37 @@ function openDetails() {
         <div data-k="guests"><i class="mdi mdi-account-multiple-outline"></i><b></b><span>Guests</span></div>
       </div>
       <div class="net-wifi"></div>
-      <div class="net-router"></div>`;
+      <div class="net-foot"><span class="net-router"></span><button class="net-reboot" hidden><i class="mdi mdi-restart"></i> Restart router</button></div>`;
     buildWifi(el.querySelector('.net-wifi'));
     el.querySelector('.net-test').addEventListener('click', (ev) => runSpeedTest(ev.currentTarget));
+    el.querySelector('.net-reboot').addEventListener('click', (ev) => reboot(ev.currentTarget));
     body.appendChild(el);
     tiles.add(el);
     paint(el);
   });
+}
+
+/** Restart the Deco: asks for a second tap, as the internet and Wi-Fi drop for a few minutes. */
+async function reboot(btn) {
+  const id = cfg().reboot;
+  if (!(btn.dataset.armed && Date.now() - Number(btn.dataset.armed) < 4000)) {
+    btn.dataset.armed = Date.now();
+    btn.classList.add('armed');
+    ctx.toast('Tap again to restart the router – internet and Wi-Fi go down for a few minutes');
+    setTimeout(() => { if (Date.now() - Number(btn.dataset.armed || 0) >= 3900) { delete btn.dataset.armed; btn.classList.remove('armed'); } }, 4100);
+    return;
+  }
+  delete btn.dataset.armed;
+  btn.classList.remove('armed');
+  btn.classList.add('busy');
+  try {
+    await ctx.callService('button', 'press', { entity_id: id });
+    ctx.toast('Router restarting – back in a few minutes (this iPad will reconnect by itself)');
+  } catch (err) {
+    ctx.toast(`The router didn't respond: ${err.message || err}`);
+  } finally {
+    setTimeout(() => btn.classList.remove('busy'), 3000);
+  }
 }
 
 /** Speedtest.net measures on its own schedule; this asks for a fresh measurement now. */
@@ -92,13 +116,22 @@ async function runSpeedTest(btn) {
   }
 }
 
+/** A data rate in Mbit/s, whatever unit the sensor uses (Mbit/s, kbit/s, KiB/s, MB/s…). */
+const rateToMbps = (v, unit = 'Mbit/s') => {
+  const u = unit.toLowerCase();
+  const bytes = /B\/s$/.test(unit) ? 8 : 1; // KiB/s, MB/s: bytes (capital B)
+  const k = u.startsWith('g') ? 1e9 : u.startsWith('m') ? 1e6 : u.startsWith('k') ? 1e3 : 1;
+  const bin = u.includes('ib') ? 1.024 ** ({ 1e9: 3, 1e6: 2, 1e3: 1 }[k] || 0) : 1;
+  return (v * k * bin * bytes) / 1e6;
+};
 const mbps = (id) => {
   const e = ctx.state(id);
   const v = parseFloat(e?.state);
   if (!Number.isFinite(v)) return null;
-  const unit = (e.attributes.unit_of_measurement || 'Mbit/s').toLowerCase();
-  return unit.startsWith('g') ? v * 1000 : unit.startsWith('k') ? v / 1000 : v;
+  return rateToMbps(v, e.attributes.unit_of_measurement || 'Mbit/s');
 };
+/** Live traffic: 0.4 Mbps, 3.2 Mbps, 46 Mbps. */
+const fmtRate = (v) => (v == null ? '–' : v < 10 ? `${(Math.round(v * 10) / 10).toFixed(1)} Mbps` : fmtSpeed(v));
 /** "by Speedtest · Sofia" – which test, and against which server. */
 function speedSource(c) {
   if (/fast/i.test(c.download)) return ' by Fast.com';
@@ -106,10 +139,7 @@ function speedSource(c) {
   return srv?.location ? ` by Speedtest · ${srv.location}` : ' by Speedtest';
 }
 /** Mbps from a recorded value, in the unit the sensor reports now. */
-const toMbps = (id, v) => {
-  const unit = (ctx.state(id)?.attributes.unit_of_measurement || 'Mbit/s').toLowerCase();
-  return unit.startsWith('g') ? v * 1000 : unit.startsWith('k') ? v / 1000 : v;
-};
+const toMbps = (id, v) => rateToMbps(v, ctx.state(id)?.attributes.unit_of_measurement || 'Mbit/s');
 
 /** Download and upload over the last day, one line each. */
 function speedGraph() {
@@ -131,13 +161,16 @@ function speedGraph() {
     const p = pts[pts.length - 1];
     return p ? `<span class="net-g-dot net-${k}" style="left:${((x(p.t) / W) * 100).toFixed(1)}%;top:${((y(p.v) / H) * 100).toFixed(1)}%"></span>` : '';
   };
-  const low = Math.min(...down.map((p) => p.v));
+  const c = cfg();
+  const ping = parseFloat(ctx.state(c.ping)?.state);
+  const lastDown = mbps(c.download); const lastUp = mbps(c.upload);
+  const num = (v) => (v == null ? '–' : v >= 1000 ? `${(v / 1000).toFixed(1)}G` : Math.round(v));
   return `<div class="net-g-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
       <path class="net-g-area" d="${area(down)}"/>
       <path class="net-g-line net-up" d="${path(up)}" vector-effect="non-scaling-stroke"/>
       <path class="net-g-line net-down" d="${path(down)}" vector-effect="non-scaling-stroke"/>
-    </svg>${dot(up, 'up')}${dot(down, 'down')}</div>
-    <div class="net-g-foot"><span>${HOURS} h</span><span>${down.length ? `↓ low ${fmtSpeed(low)}` : ''}</span></div>`;
+    </svg>${dot(up, 'up')}${dot(down, 'down')}<span class="net-g-label">Speed test · ${HOURS} h</span></div>
+    <div class="net-g-foot"><span><b class="net-down">↓</b> ${num(lastDown)} <b class="net-up">↑</b> ${num(lastUp)} Mbps</span><span>${Number.isFinite(ping) ? `${ping < 10 ? Math.round(ping * 10) / 10 : Math.round(ping)} ms` : ''}</span></div>`;
 }
 
 async function loadHistory() {
@@ -235,16 +268,14 @@ function paint(el) {
     el.classList.toggle('alert', inet === 'offline');
     el.querySelector('.t-icon > i').className = `mdi ${inet === 'offline' ? 'mdi-web-off' : 'mdi-web'}`;
     el.classList.toggle('guest', guestOn);
-    const down = mbps(c.download);
-    const up = mbps(c.upload);
+    // What's going through the router right now; the speed test is under the graph.
+    const down = mbps(c.traffic.download);
+    const up = mbps(c.traffic.upload);
     const sub = el.querySelector('.t-sub');
     const speed = inet !== 'offline' && down != null;
     sub.classList.toggle('net-speeds', speed);
     if (speed) {
-      // Short lines: ↓ 775 Mbps / ↑ 809 Mbps / Ping 1.2 ms
-      const ping = parseFloat(ctx.state(c.ping)?.state);
-      const pingText = Number.isFinite(ping) ? `Ping ${ping < 10 ? Math.round(ping * 10) / 10 : Math.round(ping)} ms` : null;
-      sub.replaceChildren(...[['↓', fmtSpeed(down)], ['↑', up != null ? fmtSpeed(up) : null], ['', pingText]].filter(([, t]) => t).map(([arrow, t]) => {
+      sub.replaceChildren(...[['↓', fmtRate(down)], ['↑', up != null ? fmtRate(up) : null], ['', 'in use now']].filter(([, t]) => t).map(([arrow, t]) => {
         const line = document.createElement('span');
         if (arrow) {
           const a = document.createElement('b');
@@ -253,6 +284,7 @@ function paint(el) {
           line.append(a);
         }
         line.append(t);
+        if (!arrow) line.className = 'net-now';
         return line;
       }));
     } else {
@@ -269,7 +301,8 @@ function paint(el) {
   el.querySelector('.net-inet .net-title').textContent = inet === 'online' ? 'Internet is up' : inet === 'offline' ? 'Internet is down' : "Can't reach the Deco";
   const type = ctx.state(c.connection)?.state;
   el.querySelector('.net-inet .net-sub').textContent = inet === 'online'
-    ? [total != null ? `${total} devices online` : '', type && live(ctx.state(c.connection)) ? type.toUpperCase() : ''].filter(Boolean).join(' · ')
+    ? [total != null ? `${total} devices online` : '', type && live(ctx.state(c.connection)) ? type.toUpperCase() : '',
+      mbps(c.traffic.download) != null ? `using ↓ ${fmtRate(mbps(c.traffic.download))} ↑ ${fmtRate(mbps(c.traffic.upload))}` : ''].filter(Boolean).join(' · ')
     : inet === 'offline' ? 'The Deco has no internet address' : 'No data from the router';
   const hasSpeed = !!ctx.state(c.download);
   el.querySelector('.net-speed').hidden = !hasSpeed;
@@ -318,6 +351,7 @@ function paint(el) {
   const cpu = n(c.cpu); const mem = n(c.memory);
   el.querySelector('.net-router').textContent = cpu != null || mem != null
     ? `Deco: processor ${cpu ?? '–'}% · memory ${mem ?? '–'}%` : '';
+  el.querySelector('.net-reboot').hidden = !(c.reboot && ctx.state(c.reboot) && ctx.state(c.reboot).state !== 'unavailable');
 }
 
 export function networkStateChanged(id) {
