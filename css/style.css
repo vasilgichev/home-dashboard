@@ -1209,3 +1209,32 @@ button.ap-cell.busy { opacity: 0.4; }
 .ap-row.off:has(.ap-power) .ap-icon, .ap-row.off:has(.ap-power) .ap-text { opacity: 0.55; }
 @keyframes ap-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ap-cell.spin svg { animation: none; } }
+
+/* ---------------- Health face ---------------- */
+.page-health .page-inner { width: 100%; max-width: calc(6 * var(--cell) + 5 * var(--gap)); }
+.hl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--gap); }
+.hl-card {
+  position: relative;
+  display: flex; flex-direction: column;
+  min-height: calc(2 * var(--cell) + var(--gap));
+  padding: 22px 24px 20px;
+  cursor: default;
+}
+.hl-head { display: flex; align-items: center; gap: 10px; }
+.hl-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--hl); color: #fff; font-size: 20px; box-shadow: 0 2px 10px color-mix(in srgb, var(--hl) 45%, transparent); }
+.hl-name { font-size: 18px; font-weight: 600; }
+.hl-value { margin-top: 18px; display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.hl-num { font-size: 64px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.hl-unit { font-size: 20px; font-weight: 600; color: var(--text-2); }
+.hl-extra { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; margin-top: 14px; }
+.hl-plot { position: relative; }
+.hl-chart { display: block; width: 100%; height: 70px; overflow: visible; }
+.hl-chart.empty { border-bottom: 1.5px dashed rgba(255, 255, 255, 0.25); height: 36px; }
+.hl-line { fill: none; stroke: var(--hl); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.hl-area { fill: color-mix(in srgb, var(--hl) 22%, transparent); }
+.hl-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--hl); }
+.hl-bar { height: 14px; border-radius: 7px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.hl-fill { height: 100%; border-radius: 7px; background: var(--hl); transition: width 0.8s ease; }
+.hl-note { margin-top: 10px; font-size: 15px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.hl-foot { margin-top: 12px; font-size: 13px; color: var(--text-3); }
+.hl-card.stale .hl-num { color: var(--text-3); }

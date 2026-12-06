@@ -110,6 +110,9 @@ const ENTITIES = [
   e('sensor.lg_washer_status', 'running', { friendly_name: 'Washer status' }, null),
   e('sensor.lg_washer_remaining', new Date(Date.now() + 108 * 60000).toISOString(), { friendly_name: 'Washer remaining', device_class: 'timestamp' }, null), // LG gives the end time
   e('sensor.lg_washer_total', '228', { friendly_name: 'Washer total', unit_of_measurement: 'min', device_class: 'duration' }, null),
+  e('sensor.phone_health_steps', '6420', { friendly_name: 'Phone Health Steps', unit_of_measurement: 'steps', state_class: 'total_increasing' }, null),
+  e('sensor.phone_weight', '78.4', { friendly_name: 'Phone Weight', unit_of_measurement: 'kg', device_class: 'weight' }, null),
+  e('sensor.phone_heart_rate', '68', { friendly_name: 'Phone Heart Rate', unit_of_measurement: 'bpm' }, null),
   e('sensor.coffee', 'on', { friendly_name: 'Coffee' }, null),
   e('switch.coffee_power', 'off', { friendly_name: 'Coffee power' }, null),
   e('binary_sensor.coffee_notice', 'on', { friendly_name: 'Coffee notice' }, null),
@@ -150,6 +153,12 @@ export const DEMO_APPLIANCES = [
   { name: 'Miele Dryer', short: 'Dryer', kind: 'dryer', status: 'sensor.miele_dryer', phase: 'sensor.miele_dryer_phase', remaining: 'sensor.miele_dryer_remaining', elapsed: 'sensor.miele_dryer_elapsed' },
 ];
 
+export const DEMO_HEALTH = [
+  { name: 'Steps', kind: 'steps', entity: 'sensor.phone_health_steps', goal: 10000 },
+  { name: 'Weight', kind: 'weight', entity: 'sensor.phone_weight' },
+  { name: 'Heart Rate', kind: 'heart', entity: 'sensor.phone_heart_rate' },
+];
+
 // One second of silence, so the demo's "radio" can really play.
 const SILENCE = `data:audio/wav;base64,${btoa(String.fromCharCode(...[82, 73, 70, 70, 36, 0, 1, 0, 87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 64, 31, 0, 0, 1, 0, 8, 0, 100, 97, 116, 97, 0, 0, 1, 0]) + String.fromCharCode(128).repeat(65536))}`;
 const station = (id, title) => ({ title, media_content_id: `media-source://radio_browser/${id}`, media_content_type: 'audio/mpeg', can_play: true, can_expand: false, thumbnail: null });
@@ -176,6 +185,17 @@ export class DemoConnection extends EventTarget {
   close() {}
 
   async subscribeEvents(_type, cb) { this.listeners.push(cb); }
+  async history(ids, start) {
+    const out = {};
+    const from = start.getTime() / 1000; const now = Date.now() / 1000;
+    ids.forEach((id) => {
+      const rows = [];
+      if (id.endsWith('weight')) for (let t = from; t < now; t += 86400) rows.push({ s: String(79.6 - ((t - from) / (now - from)) * 1.2 + Math.sin(t / 50000) * 0.3), lu: t });
+      if (id.endsWith('heart_rate')) for (let t = from; t < now; t += 1800) rows.push({ s: String(Math.round(64 + 14 * Math.max(0, Math.sin(t / 9000)) + (t % 7))), lu: t });
+      out[id] = rows;
+    });
+    return out;
+  }
   async getStates() { return [...this.states.values()].map((s) => structuredClone(s)); }
   async getAreas() { return AREAS; }
   async getDevices() { return []; }

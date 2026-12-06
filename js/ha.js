@@ -273,6 +273,14 @@ export class HAConnection extends EventTarget {
   }
 
   getStates() { return this.send({ type: 'get_states' }); }
+
+  /** Recorded values since `start` (a Date): { entity_id: [{ s, lu }] }. */
+  history(entityIds, start) {
+    return this.send({
+      type: 'history/history_during_period', start_time: start.toISOString(), entity_ids: entityIds,
+      minimal_response: true, no_attributes: true, significant_changes_only: false,
+    });
+  }
   getAreas() { return this.send({ type: 'config/area_registry/list' }); }
   getDevices() { return this.send({ type: 'config/device_registry/list' }); }
   getEntityRegistry() { return this.send({ type: 'config/entity_registry/list' }); }

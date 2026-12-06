@@ -23,7 +23,7 @@ window.DASHBOARD_CONFIG = {
   //   'clock', 'home', 'climate', 'lights', 'security', 'cameras',
   //   'media' (Speakers & TVs), 'water', 'other' (switches, blinds, etc.),
   //   'rooms' (adds one face per room, if you also want those)
-  faces: ['clock', 'home', 'climate', 'lights', 'cameras', 'water'], // add 'security', 'other' or 'media' to bring those back
+  faces: ['clock', 'home', 'climate', 'lights', 'cameras', 'water', 'health'], // add 'security', 'other' or 'media' to bring those back
 
   // Face to return to after no one has touched the screen for idleSeconds (0 = never).
   startFace: 'clock',
@@ -185,6 +185,15 @@ window.DASHBOARD_CONFIG = {
   areaOrder: [],
 
   // Entities and rooms you never want to see.
+  // Health face: Apple Health numbers sent by the Home Assistant app on the iPhone
+  // (Settings › Companion App › Labs › Apple Health). kind: steps (with a daily goal),
+  // weight (30-day chart) or heart (today's chart).
+  health: [
+    { name: 'Steps', kind: 'steps', entity: 'sensor.evlampi_health_steps', goal: 10000 },
+    { name: 'Weight', kind: 'weight', entity: 'sensor.evlampi_weight' },
+    { name: 'Heart Rate', kind: 'heart', entity: 'sensor.evlampi_heart_rate' },
+  ],
+
   hiddenEntities: [
     'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
     'media_player.unnamed_room', // Era 300 surrounds: they play with the Arc

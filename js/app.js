@@ -4,12 +4,13 @@
 // Pass on this file's "?v=" (see index.html) so every module updates together.
 const v = new URL(import.meta.url).search;
 const { resolveAuth, HAConnection, loadSettings, saveSettings, clearAuth, normalizeUrl } = await import(`./ha.js${v}`);
-const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE, DEMO_MUSIC, DEMO_APPLIANCES } = await import(`./demo.js${v}`);
+const { DemoConnection, DEMO_GROUPS, DEMO_GARAGE, DEMO_MUSIC, DEMO_APPLIANCES, DEMO_HEALTH } = await import(`./demo.js${v}`);
 const M = await import(`./model.js${v}`);
 const { initSheet, openSheet, closeSheet, updateSheet, openPanel } = await import(`./sheet.js${v}`);
 const { WALLPAPERS, wallpaperCss, isLightWallpaper } = await import(`./wallpaper.js${v}`);
 const { initMusic, musicTile, musicEnabled, musicStateChanged } = await import(`./music.js${v}`);
 const { initAppliances, appliancesTile, appliancesEnabled, appliancesStateChanged } = await import(`./appliances.js${v}`);
+const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
 
 const config = {
   title: 'My Home',
@@ -26,6 +27,7 @@ const config = {
   garage: null,
   music: null,
   appliances: [],
+  health: [],
   favorites: [],
   primaryThermostat: null,
   thermostatGroups: [],
@@ -798,6 +800,7 @@ function buildPages() {
     else if (face === 'home') pages.push({ id: 'home', type: 'home', label: config.title });
     else if (face === 'rooms') rooms().forEach((r) => pages.push({ id: `room:${r.id}`, type: 'room', areaId: r.id, label: r.name }));
     else if (face === 'cameras' && cameras().length) pages.push({ id: 'cameras', type: 'cameras', label: 'Cameras' });
+    else if (face === 'health' && healthEnabled()) pages.push({ id: 'health', type: 'health', label: 'Health' });
     else if (CATEGORY_FACES[face] && categoryHasContent(face)) pages.push({ id: face, type: 'category', cat: face, label: CATEGORY_FACES[face].label });
   }
   if (!pages.length) pages.push({ id: 'home', type: 'home', label: config.title });
@@ -813,7 +816,7 @@ const CATEGORY_FACES = {
   water: { label: 'Water', icon: 'mdi-water' },
   other: { label: 'Other', icon: 'mdi-dots-grid' },
 };
-const PAGE_ICONS = { clock: 'mdi-clock-outline', home: 'mdi-home', cameras: 'mdi-cctv', room: 'mdi-door-open' };
+const PAGE_ICONS = { clock: 'mdi-clock-outline', home: 'mdi-home', cameras: 'mdi-cctv', room: 'mdi-door-open', health: 'mdi-heart-pulse' };
 const pageIcon = (p) => (p.type === 'category' ? CATEGORY_FACES[p.cat].icon : PAGE_ICONS[p.type]);
 
 function roomRank() {
@@ -1030,6 +1033,11 @@ function renderPage(page) {
     inner.insertBefore(head, grid);
     grid.className = 'cam-grid';
     cameras().slice(0, 9).forEach((c) => grid.appendChild(cameraTile(c)));
+  } else if (page.type === 'health') {
+    const head = h('header', 'page-head', '<h1>Health</h1><div class="page-sub">From Apple Health</div>');
+    inner.insertBefore(head, grid);
+    grid.className = 'hl-grid';
+    healthCards(grid);
   }
   return sec;
 }
@@ -1198,6 +1206,7 @@ function onStateChanged(event) {
   groupsWith(id).forEach(refreshGroup);
   musicStateChanged(id);
   appliancesStateChanged(id);
+  healthStateChanged(id);
   queueRefresh();
 }
 
@@ -1533,6 +1542,7 @@ async function start() {
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
   initAppliances({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
+  initHealth({ config, state, history: (ids, start) => store.conn.history(ids, start) });
   $('#rooms-btn').addEventListener('click', openRooms);
   const pager = $('#pager');
   pager.addEventListener('scroll', () => {
@@ -1560,6 +1570,7 @@ async function start() {
       config.garage = DEMO_GARAGE;
       config.music = DEMO_MUSIC;
       config.appliances = DEMO_APPLIANCES;
+      config.health = DEMO_HEALTH;
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);
