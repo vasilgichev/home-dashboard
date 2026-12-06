@@ -500,7 +500,6 @@ function cameraControls(body, e, sheetParts) {
     way = 'webrtc';
     pc = new RTCPeerConnection({ iceServers: [] });
     pc.addTransceiver('video', { direction: 'recvonly' });
-    pc.addTransceiver('audio', { direction: 'recvonly' });
     const media = new MediaStream();
     pc.ontrack = (ev) => {
       media.addTrack(ev.track);
@@ -572,7 +571,20 @@ function cameraControls(body, e, sheetParts) {
     }
   };
   video.addEventListener('error', () => { if (way === 'hls') fallback(`video error ${video.error?.code || ''}`); });
-  video.addEventListener('playing', () => ctx.report?.(`camera ${e.entity_id}: live (${way})`), { once: true });
+  video.addEventListener('playing', () => {
+    ctx.report?.(`camera ${e.entity_id}: live (${way})`);
+    // How smooth it is, for the log: frames, freezes and lost packets after 20 s.
+    setTimeout(async () => {
+      if (closed || !pc) return;
+      try {
+        const stats = await pc.getStats();
+        stats.forEach((r) => {
+          if (r.type !== 'inbound-rtp' || r.kind !== 'video') return;
+          ctx.report?.(`camera ${e.entity_id}: 20 s stats fps=${r.framesPerSecond ?? '?'} decoded=${r.framesDecoded} dropped=${r.framesDropped ?? '?'} freezes=${r.freezeCount ?? '?'} lost=${r.packetsLost} recv=${r.packetsReceived} jitter=${r.jitter} nacks=${r.nackCount ?? '?'} plis=${r.pliCount ?? '?'} ${r.frameWidth}x${r.frameHeight}`);
+        });
+      } catch { /* ignore */ }
+    }, 20000);
+  }, { once: true });
   webrtc().catch((err) => fallback(err.message || String(err)));
 
   return {
