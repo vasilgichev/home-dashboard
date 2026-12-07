@@ -1794,6 +1794,7 @@ async function loadEverything() {
   const [states] = await Promise.all([conn.getStates(), loadRegistries()]);
   store.states = Object.fromEntries(states.map((s) => [s.entity_id, s]));
   await conn.subscribeEvents('state_changed', onStateChanged);
+  if (conn instanceof DemoConnection) window.demo = conn; // for trying things from the console
   if (!(conn instanceof DemoConnection)) {
     for (const type of REGISTRY_EVENTS) {
       try { await conn.subscribeEvents(type, onRegistryChanged); } catch { /* not allowed for this user */ }

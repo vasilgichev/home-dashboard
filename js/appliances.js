@@ -294,8 +294,59 @@ function paintExtra(wrap, a) {
   }));
 }
 
+/* ---------------- "the dryer is done" ---------------- */
+
+// The washers and dryer say out loud on this iPad when they finish (the Sonos speakers do the
+// same through a Home Assistant automation). A machine is armed while it runs and announces
+// once when it reaches "done"; Miele flapping between "finished" and "not connected" every
+// few minutes doesn't count as finishing again. Remembered across reloads.
+const ARMED_KEY = 'hd.appliances.armed';
+let armed = new Set();
+try { armed = new Set(JSON.parse(localStorage.getItem(ARMED_KEY)) || []); } catch { /* ignore */ }
+const saveArmed = () => { try { localStorage.setItem(ARMED_KEY, JSON.stringify([...armed])); } catch { /* ignore */ } };
+
+function say(text) {
+  ctx.toast(text);
+  const h = new Date().getHours();
+  if (h < 8 || h >= 22 || !('speechSynthesis' in window)) return; // quiet at night
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-GB';
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+function watchFinished() {
+  if (!ctx) return;
+  let changed = false;
+  (ctx.config.appliances || []).filter((a) => a.kind === 'washer' || a.kind === 'dryer').forEach((a) => {
+    if (!ctx.state(a.status)) return;
+    const { phase } = describe(a);
+    if (phase === 'running' || phase === 'paused') {
+      if (!armed.has(a.status)) { armed.add(a.status); changed = true; }
+    } else if (phase === 'done' && armed.has(a.status)) {
+      armed.delete(a.status); changed = true;
+      say(`The ${a.name} is done.`);
+    } else if (phase === 'idle' && armed.has(a.status)) {
+      armed.delete(a.status); changed = true; // cancelled
+    }
+  });
+  if (changed) saveArmed();
+}
+
+// Safari only lets a page talk after it has been touched once: unlock on the first tap.
+function unlockSpeech() {
+  if (!('speechSynthesis' in window)) return;
+  const once = () => {
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  };
+  window.addEventListener('pointerdown', once, { once: true, capture: true });
+}
+
 /** Called for every state change: repaint if it is one of ours. */
 export function appliancesStateChanged(id) {
+  if (ctx && ctx.config.appliances?.some((a) => a.status === id)) watchFinished();
   if (!ctx || !tiles.size) return;
   const ours = ctx.config.appliances.some((a) => [a.status, a.remaining, a.finish, a.progress, a.total, a.elapsed, a.phase, a.problem, a.notice, a.power, a.remote, a.door, ...(a.counters || []).map((c) => c.entity)].includes(id));
   if (ours) tiles.forEach(paint);
@@ -303,5 +354,6 @@ export function appliancesStateChanged(id) {
 
 export function initAppliances(context) {
   ctx = context;
-  setInterval(() => tiles.forEach(paint), 30_000); // the minutes count down between updates
+  setInterval(() => { tiles.forEach(paint); watchFinished(); }, 30_000); // the minutes count down between updates
+  unlockSpeech();
 }
