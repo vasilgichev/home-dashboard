@@ -100,8 +100,11 @@ function describe(a) {
   if (a.kind === 'coffee' && phase === 'done') phase = 'idle'; // a finished cup isn't news
   // "Running" with no time left to run, unchanged for 15 minutes, is a machine that finished
   // (LG can stay on "cool_down" or "detecting" overnight). Faults are caught above and below.
-  if (phase === 'running' && minutesLeft(a) == null && st?.last_changed
-    && Date.now() - Date.parse(st.last_changed) > 15 * 60000) phase = 'done';
+  // The time sensors must have been blank that long too: Miele's drops to "unknown" for a
+  // moment every few minutes mid-programme, and that isn't the end.
+  const quiet = (e) => !e?.last_changed || Date.now() - Date.parse(e.last_changed) > 15 * 60000;
+  if (phase === 'running' && minutesLeft(a) == null && st && quiet(st)
+    && [a.remaining, a.finish].every((id) => !id || quiet(ctx.state(id)))) phase = 'done';
   const isOn = (id) => id && ctx.state(id)?.state === 'on';
   if (isOn(a.problem)) return { phase: 'error', text: 'Problem – check the machine', prog: null, ends: null };
   // A message on the machine's display (descale, empty the tray, add salt…), when it isn't busy.
