@@ -1459,7 +1459,8 @@ button.ap-cell.busy { opacity: 0.4; }
   padding: 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.1); text-align: center; cursor: pointer;
   transition: background 0.3s;
 }
-.hs-unit.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.34), rgba(255, 120, 10, 0.2)); box-shadow: none; }
+/* Same shades as the Climate page: a soft wash on the room, the heating radiator a deeper orange. */
+.hs-unit.heating { background: linear-gradient(165deg, color-mix(in srgb, #FF9F0A 42%, transparent) 0%, color-mix(in srgb, #FF9F0A 16%, transparent) 85%); box-shadow: none; }
 .hs-unit.dim > .hs-temp, .hs-unit.dim > .hs-ctl > .hs-temp { color: var(--text-3); }
 .hs-unit.pending > .hs-temp, .hs-unit.pending > .hs-ctl > .hs-temp { opacity: 0.75; }
 .hs-name { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1484,15 +1485,15 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-member b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* A room made of several radiators turns pale orange when any of them heats; the radiator
    that is heating is the strong orange one inside it. */
-.hs-member.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.98), rgba(255, 120, 10, 0.88)); box-shadow: 0 0 10px rgba(255, 140, 10, 0.45); }
+.hs-member.heating { background: color-mix(in srgb, #FF9F0A 55%, rgba(0, 0, 0, 0.15)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .hs-member.heating b, .hs-unit .hs-member.heating span { color: #fff; }
 .hs-flame { margin-right: 2px; font-size: 1.05em; }
-.hs-unit.chip.heating { box-shadow: 0 0 10px rgba(255, 140, 10, 0.45); }
+.hs-unit.chip.heating { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .hs-unit.chip.heating .hs-name { color: #fff; }
 .hs-unit.heating .hs-member span { color: rgba(255, 255, 255, 0.85); }
 /* The bathroom chip: Bath / 20.8° / 22 (− +). */
 .hs-unit.chip { flex: 1.3; gap: 0; padding: 3px 4px; border-radius: 10px; background: rgba(0, 0, 0, 0.12); box-shadow: none; }
-.hs-unit.chip.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.98), rgba(255, 120, 10, 0.88)); }
+.hs-unit.chip.heating { background: color-mix(in srgb, #FF9F0A 55%, rgba(0, 0, 0, 0.15)); }
 .hs-unit.chip .hs-name { font-size: 11px; font-weight: 500; color: var(--text-2); }
 .hs-unit.chip .hs-now { font-size: 14px; font-weight: 600; color: var(--text); min-height: 0; line-height: 1.15; }
 .hs-unit.chip .hs-ctl { justify-content: center; gap: 2px; }
