@@ -386,6 +386,7 @@ function buildPanel(body) {
         <div class="mu-title"></div>
         <div class="mu-sub"></div>
         <div class="mu-transport"></div>
+        <div class="mu-seek" hidden><span class="mu-pos"></span><input type="range" min="0" step="1" aria-label="Position in the song"><span class="mu-dur"></span></div>
       </div>
     </div>
     <section class="mu-section">
@@ -821,10 +822,50 @@ function buildPanel(body) {
     play.disabled = idle;
     prev.hidden = next.hidden = id === IPAD;
     paintRepeat(rep, idle ? null : id);
+    paintSeek();
     paintSpeakers();
   };
 
+  /* ----- where in the song: elapsed, a bar to drag, and the length ----- */
+  const seek = body.querySelector('.mu-seek');
+  const seekInput = seek.querySelector('input');
+  let seeking = false; // a finger on the bar: don't move it under them
+  const clock = (sec) => {
+    const t = Math.max(0, Math.round(sec));
+    const hh = Math.floor(t / 3600); const mm = Math.floor((t % 3600) / 60); const ss = String(t % 60).padStart(2, '0');
+    return hh ? `${hh}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+  };
+  const paintSeek = () => {
+    const id = leader();
+    const e = id === IPAD ? null : ctx.state(id);
+    const a = e?.attributes || {};
+    const dur = Number(a.media_duration);
+    seek.hidden = !e || !(dur > 0) || a.media_position == null || !busy(id);
+    if (seek.hidden) return;
+    seekInput.disabled = !(a.supported_features & 2); // 2: can jump within the song
+    seekInput.max = String(Math.round(dur));
+    if (!seeking) {
+      let pos = Number(a.media_position) || 0;
+      if (e.state === 'playing' && a.media_position_updated_at) pos += (Date.now() - Date.parse(a.media_position_updated_at)) / 1000;
+      seekInput.value = String(Math.min(dur, Math.max(0, pos)));
+    }
+    seek.querySelector('.mu-pos').textContent = clock(Number(seekInput.value));
+    seek.querySelector('.mu-dur').textContent = clock(dur);
+  };
+  const letGo = () => { setTimeout(() => { seeking = false; }, 1500); };
+  seekInput.addEventListener('pointerdown', () => { seeking = true; });
+  seekInput.addEventListener('touchstart', () => { seeking = true; }, { passive: true });
+  seekInput.addEventListener('input', () => { seeking = true; paintSeek(); });
+  seekInput.addEventListener('change', () => {
+    const id = leader();
+    if (id && id !== IPAD) ctx.call('media_player', 'media_seek', { entity_id: id, seek_position: Number(seekInput.value) });
+    letGo();
+  });
+  seekInput.addEventListener('pointercancel', letGo);
+  seekInput.addEventListener('touchend', letGo);
+
   const root = body.closest('.sheet-backdrop');
+  const ticker = setInterval(() => { if (!root?.isConnected) { clearInterval(ticker); return; } paintSeek(); }, 1000);
   panel = () => { if (!root?.isConnected) { panel = null; return; } paint(); };
   player(); // so AirPlay availability is known
   paint();

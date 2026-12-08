@@ -41,7 +41,7 @@ const ENTITIES = [
   e('light.living_room_ceiling', 'on', { friendly_name: 'Living Room Ceiling Light', brightness: 204, color_mode: 'color_temp', color_temp_kelvin: 3000, supported_color_modes: ['color_temp'], min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 }, 'living_room'),
   e('light.living_room_floor_lamp', 'on', { friendly_name: 'Living Room Floor Lamp', brightness: 150, color_mode: 'hs', rgb_color: [255, 147, 76], supported_color_modes: ['hs', 'color_temp'] }, 'living_room'),
   e('media_player.living_room_tv', 'playing', { friendly_name: 'Living Room TV', device_class: 'tv', media_title: 'Planet Earth III', media_artist: 'BBC', volume_level: 0.32, is_volume_muted: false, supported_features: 152463 }, 'living_room'),
-  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463, repeat: 'off', group_members: ['media_player.living_room_speaker'], active_queue: 'q1', mass_player_type: 'player' }, 'living_room'),
+  e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463, repeat: 'off', media_duration: 485, media_position: 96, media_position_updated_at: new Date().toISOString(), group_members: ['media_player.living_room_speaker'], active_queue: 'q1', mass_player_type: 'player' }, 'living_room'),
   e('media_player.kitchen_speaker', 'idle', { friendly_name: 'Kitchen', device_class: 'speaker', volume_level: 0.25, supported_features: 152463, group_members: ['media_player.kitchen_speaker'], active_queue: 'q2', mass_player_type: 'player' }, 'kitchen'),
   e('media_player.bedroom_speaker', 'idle', { friendly_name: 'Bedroom HomePod', device_class: 'speaker', volume_level: 0.3, supported_features: 152463 }, 'bedroom'),
   e('climate.living_room', 'heat', { friendly_name: 'Living Room Thermostat', current_temperature: 20.5, temperature: 21.5, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, current_humidity: 46 }, 'living_room'),
@@ -434,6 +434,7 @@ export class DemoConnection extends EventTarget {
       case 'button.press': return this.set(id, new Date().toISOString());
       case 'remote.turn_on': return this.set(id, 'on', data.activity ? { current_activity: data.activity } : {});
       case 'remote.turn_off': return this.set(id, 'off', { current_activity: '' });
+      case 'media_player.media_seek': return this.set(id, null, { media_position: data.seek_position, media_position_updated_at: new Date().toISOString() });
       case 'media_player.repeat_set': return this.set(id, null, { repeat: data.repeat });
       case 'media_player.media_next_track':
       case 'media_player.media_previous_track': return this.set(id, 'playing', { media_title: a.media_title === 'Weightless' ? 'Electra' : 'Weightless' });
