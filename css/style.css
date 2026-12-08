@@ -1453,7 +1453,7 @@ button.ap-cell.busy { opacity: 0.4; }
   padding: 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.1); text-align: center; cursor: pointer;
   transition: background 0.3s;
 }
-.hs-unit.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.98), rgba(255, 120, 10, 0.88)); box-shadow: 0 0 10px rgba(255, 140, 10, 0.45); }
+.hs-unit.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.34), rgba(255, 120, 10, 0.2)); box-shadow: none; }
 .hs-unit.dim > .hs-temp, .hs-unit.dim > .hs-ctl > .hs-temp { color: var(--text-3); }
 .hs-unit.pending > .hs-temp, .hs-unit.pending > .hs-ctl > .hs-temp { opacity: 0.75; }
 .hs-name { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1478,7 +1478,6 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-member b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* A room made of several radiators turns pale orange when any of them heats; the radiator
    that is heating is the strong orange one inside it. */
-.hs-unit.heating:has(.hs-member, .hs-unit.chip):not(.chip) { background: linear-gradient(160deg, rgba(255, 159, 10, 0.34), rgba(255, 120, 10, 0.2)); box-shadow: none; }
 .hs-member.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.98), rgba(255, 120, 10, 0.88)); box-shadow: 0 0 10px rgba(255, 140, 10, 0.45); }
 .hs-member.heating b, .hs-unit .hs-member.heating span { color: #fff; }
 .hs-flame { margin-right: 2px; font-size: 1.05em; }
