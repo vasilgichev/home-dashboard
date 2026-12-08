@@ -1476,11 +1476,13 @@ button.ap-cell.busy { opacity: 0.4; }
 .hs-member { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 3px 2px; border-radius: 10px; background: rgba(0, 0, 0, 0.12); }
 .hs-member span { max-width: 100%; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hs-member b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* The radiator that is heating, inside a room that turns orange when any of them is. */
-.hs-member.heating { background: rgba(255, 255, 255, 0.3); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.8); }
+/* A room made of several radiators turns pale orange when any of them heats; the radiator
+   that is heating is the strong orange one inside it. */
+.hs-unit.heating:has(.hs-member, .hs-unit.chip):not(.chip) { background: linear-gradient(160deg, rgba(255, 159, 10, 0.34), rgba(255, 120, 10, 0.2)); box-shadow: none; }
+.hs-member.heating { background: linear-gradient(160deg, rgba(255, 159, 10, 0.98), rgba(255, 120, 10, 0.88)); box-shadow: 0 0 10px rgba(255, 140, 10, 0.45); }
 .hs-member.heating b, .hs-unit .hs-member.heating span { color: #fff; }
 .hs-flame { margin-right: 2px; font-size: 1.05em; }
-.hs-unit.chip.heating { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.8); }
+.hs-unit.chip.heating { box-shadow: 0 0 10px rgba(255, 140, 10, 0.45); }
 .hs-unit.chip.heating .hs-name { color: #fff; }
 .hs-unit.heating .hs-member span { color: rgba(255, 255, 255, 0.85); }
 /* The bathroom chip: Bath / 20.8° / 22 (− +). */
