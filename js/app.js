@@ -1074,7 +1074,7 @@ function paintHeatCell(u, e) {
   nameEl.textContent = u.classList.contains('chip') ? (/bath/i.test(title) ? 'Bath' : shortRoom(title))
     : u.dataset.wide ? title : shortRoom(title);
   // A flame on the radiator that is heating, so it stands out inside an orange room.
-  if (heating && u.classList.contains('chip')) nameEl.prepend(h('i', 'mdi mdi-fire hs-flame'));
+  if (heating && !u.dataset.wide) nameEl.prepend(h('i', 'mdi mdi-fire hs-flame'));
 
   u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
     : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
