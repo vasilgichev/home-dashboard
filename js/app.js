@@ -1073,6 +1073,8 @@ function paintHeatCell(u, e) {
   const nameEl = u.querySelector('.hs-name');
   nameEl.textContent = u.classList.contains('chip') ? (/bath/i.test(title) ? 'Bath' : shortRoom(title))
     : u.dataset.wide ? title : shortRoom(title);
+  // A flame on the radiator that is heating, so it stands out inside an orange room.
+  if (heating && u.classList.contains('chip')) nameEl.prepend(h('i', 'mdi mdi-fire hs-flame'));
 
   u.querySelector('.hs-temp').textContent = down ? '–' : off ? 'Off'
     : group && a.mixed && u._pending == null ? `${bigTemp(a.target_temp_low)}–${bigTemp(a.target_temp_high)}` : bigTemp(target);
@@ -1083,6 +1085,7 @@ function paintHeatCell(u, e) {
     u.querySelector('.hs-members').replaceChildren(...readings.map((m) => {
       const col = h('div', `hs-member${m.heating ? ' heating' : ''}`, '<span></span><b></b>');
       col.querySelector('span').textContent = m.name;
+      if (m.heating) col.querySelector('span').prepend(h('i', 'mdi mdi-fire hs-flame'));
       if (m.id) { const line = h('div', 'hs-batline'); addBattery(line, m.id); col.prepend(line); } // its own line at the top
       col.querySelector('b').textContent = m.temp;
       return col;
