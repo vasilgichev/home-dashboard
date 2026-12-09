@@ -1088,6 +1088,10 @@ button {
 .mu-btn { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; font-size: 30px; }
 .mu-btn.big { width: 58px; height: 58px; font-size: 34px; background: rgba(255, 255, 255, 0.92); color: #1c1c1e; text-shadow: none; }
 .mu-btn.big:disabled { opacity: 0.4; }
+/* A tap the speaker hasn't answered yet (Sonos takes a second or two). */
+.mt-btn.waiting, .mu-btn.waiting { animation: press-wait 0.9s ease-in-out infinite; }
+.mt-text.waiting, .mu-title.waiting { opacity: 0.45; transition: opacity 0.2s; }
+@keyframes press-wait { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 .mu-btn[hidden] { display: none; }
 .mu-btn:active { transform: scale(0.92); }
 .mu-btn.repeat { width: 40px; height: 40px; font-size: 22px; margin-left: 6px; color: var(--text-2); }

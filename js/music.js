@@ -248,17 +248,60 @@ function info(id) {
   const r = recalled(id);
   const members = canGroup(e) ? a.group_members.filter((m) => m !== id).map((m) => ctx.state(m)).filter(Boolean) : [];
   const where = [nameOf(e), ...members.map(nameOf)].join(' + ');
+  const wait = waiting(id);
+  const land = settled(id);
+  const stale = land && a.media_title === land.title; // the old song reported again
   return {
-    title: a.media_title || r?.title || (e.state === 'playing' ? 'Playing' : 'Not Playing'),
+    title: (stale ? land.newTitle : a.media_title) || r?.title || (e.state === 'playing' ? 'Playing' : 'Not Playing'),
+    pending: wait?.service || null,
+    playing: wait ? (wait.service === 'media_play_pause' ? !wait.wasPlaying : wait.wasPlaying || e.state === 'playing') : land ? land.wasPlaying || e.state === 'playing' : e.state === 'playing',
     sub: [a.media_artist || r?.artist || a.media_album_name || a.app_name, where].filter(Boolean).join(' · '),
     art: a.entity_picture ? ctx.url(a.entity_picture) : '',
     paused: !!r && e.state !== 'playing',
-    playing: e.state === 'playing',
     icon: 'mdi-speaker',
   };
 }
 
+/*
+ * Sonos takes a couple of seconds to change song or start playing, and right after a skip it
+ * can report the old song again for a moment. Without an answer on screen the first tap looks
+ * lost, and a second tap skips one song too many. So a tap answers at once: the button pulses,
+ * play/pause flips, the song name fades until the new one arrives, and a stale report of the
+ * old song just after the new one is ignored.
+ */
+let pressed = null; // { id, service, title, wasPlaying, at, newTitle, doneAt }
+const PRESS_MS = 5000;
+const SETTLE_MS = 4000;
+
+function press(id, service) {
+  const e = ctx.state(id);
+  pressed = { id, service, title: e?.attributes.media_title || '', wasPlaying: e?.state === 'playing', at: Date.now() };
+  repaint();
+  setTimeout(repaint, PRESS_MS + 50);
+  setTimeout(repaint, PRESS_MS + SETTLE_MS + 50);
+}
+
+/** The tap still waiting for the speaker to answer, if any (and notes when it has answered). */
+function waiting(id) {
+  const p = pressed;
+  if (!p || p.id !== id || p.doneAt || Date.now() - p.at > PRESS_MS) return null;
+  const e = ctx.state(id);
+  const title = e?.attributes.media_title || '';
+  const answered = p.service === 'media_play_pause' ? (e?.state === 'playing') !== p.wasPlaying : !!title && title !== p.title;
+  if (!answered) return p;
+  p.doneAt = Date.now();
+  p.newTitle = title;
+  return null;
+}
+
+/** Just after a skip landed: the song it landed on (Sonos may briefly name the old one again). */
+function settled(id) {
+  const p = pressed;
+  return p && p.id === id && p.doneAt && p.service !== 'media_play_pause' && Date.now() - p.doneAt < SETTLE_MS ? p : null;
+}
+
 function transport(id, service) {
+  if (id && id !== IPAD) press(id, service);
   if (id === IPAD) {
     const a = player();
     if (service === 'media_play_pause') { if (a.paused) a.play().catch(() => {}); else a.pause(); }
@@ -343,6 +386,8 @@ function paintTile(el) {
   el.querySelector('.mt-title').textContent = i.title;
   el.querySelector('.mt-sub').textContent = i.sub;
   el.querySelector('[data-s="media_play_pause"] i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
+  el.querySelectorAll('.mt-btn').forEach((b) => b.classList.toggle('waiting', b.dataset.s === i.pending));
+  el.querySelector('.mt-text').classList.toggle('waiting', !!i.pending && i.pending !== 'media_play_pause');
   el.querySelectorAll('.mt-btn:not(.big)').forEach((b) => { b.hidden = id === IPAD || !id; });
   paintRepeat(el.querySelector('.mt-repeat'), id);
 }
@@ -820,6 +865,10 @@ function buildPanel(body) {
     body.querySelector('.mu-sub').textContent = idle ? `Choose music below to play on ${where}` : [id === IPAD ? 'Radio' : ctx.state(id)?.attributes.media_artist, where].filter(Boolean).join(' · ');
     play.querySelector('i').className = `mdi ${i.playing ? 'mdi-pause' : 'mdi-play'}`;
     play.disabled = idle;
+    prev.classList.toggle('waiting', i.pending === 'media_previous_track');
+    play.classList.toggle('waiting', i.pending === 'media_play_pause');
+    next.classList.toggle('waiting', i.pending === 'media_next_track');
+    body.querySelector('.mu-title').classList.toggle('waiting', !!i.pending && i.pending !== 'media_play_pause');
     prev.hidden = next.hidden = id === IPAD;
     paintRepeat(rep, idle ? null : id);
     paintSeek();
