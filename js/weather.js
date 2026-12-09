@@ -98,10 +98,10 @@ async function load() {
 /** A two-row tile when the page has room for it, else one row (no days). */
 export function weatherTile({ tall = false } = {}) {
   const el = document.createElement('div');
-  el.className = `tile wx-tile${tall ? ' tall' : ''}`;
+  el.className = `tile glass wx-tile${tall ? ' tall' : ''}`;
   el.innerHTML = `
     <div class="wx-now">
-      <div class="wx-place">Outside</div>
+      <i class="mdi wx-sky"></i>
       <div class="wx-temp"></div>
       <div class="wx-cond"><i class="mdi"></i><span></span></div>
       <div class="wx-hilo"></div>
@@ -136,29 +136,6 @@ function sky(wmo, day) {
   return day ? 'clear' : 'night';
 }
 
-/** Icon colour: sun yellow, moon pale, rain blue, storm yellow, clouds and snow white. */
-function tone(wmo, day) {
-  if (wmo >= 95) return 'storm';
-  if ((wmo >= 51 && wmo <= 67) || (wmo >= 80 && wmo <= 82)) return 'rain';
-  if (wmo <= 2) return day ? 'sun' : 'moon';
-  return 'cloud';
-}
-
-/** Colour of a temperature, cold blue through green to warm orange. */
-function tempColor(t) {
-  const stops = [[-15, [94, 92, 230]], [-5, [90, 200, 250]], [5, [100, 210, 255]], [12, [48, 209, 88]], [20, [255, 214, 10]], [28, [255, 159, 10]], [35, [255, 69, 58]]];
-  if (t <= stops[0][0]) return `rgb(${stops[0][1]})`;
-  for (let i = 1; i < stops.length; i++) {
-    const [t1, c1] = stops[i];
-    const [t0, c0] = stops[i - 1];
-    if (t <= t1) {
-      const f = (t - t0) / (t1 - t0);
-      return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * f)).join(',')})`;
-    }
-  }
-  return `rgb(${stops[stops.length - 1][1]})`;
-}
-
 function paint(el) {
   if (!el.isConnected && el.dataset.painted) { tiles.delete(el); return; }
   el.dataset.painted = '1';
@@ -177,7 +154,8 @@ function paint(el) {
   const station = ctx.config.weatherStation?.temperature && parseFloat(ctx.state(ctx.config.weatherStation.temperature)?.state);
   el.dataset.sky = sky(c.weather_code, day);
   el.querySelector('.wx-temp').textContent = round(Number.isFinite(station) ? station : c.temperature_2m);
-  cond.querySelector('i').className = `mdi mdi-${cur.icon} wx-${tone(c.weather_code, day)}`;
+  cond.querySelector('i').className = 'mdi';
+  el.querySelector('.wx-sky').className = `mdi wx-sky mdi-${cur.icon}`;
   cond.querySelector('span').textContent = cur.words;
   const d = data.daily || {};
   el.querySelector('.wx-hilo').textContent = d.temperature_2m_max ? `H:${round(d.temperature_2m_max[0])}  L:${round(d.temperature_2m_min[0])}` : '';
@@ -195,7 +173,7 @@ function paint(el) {
     cell.className = `wx-h${n === 0 ? ' now' : ''}`;
     cell.innerHTML = '<span class="wx-when"></span><i class="mdi"></i><small></small><b></b>';
     cell.querySelector('.wx-when').textContent = n === 0 ? 'Now' : hourLabel(t);
-    cell.querySelector('i').className = `mdi mdi-${k.icon} wx-${tone(hr.weather_code[i], isDay)}`;
+    cell.querySelector('i').className = `mdi mdi-${k.icon}`;
     cell.querySelector('small').textContent = rain >= 20 ? `${rain}%` : '';
     cell.querySelector('b').textContent = round(hr.temperature_2m[i]);
     cell.title = k.words;
@@ -216,14 +194,13 @@ function paint(el) {
     cell.className = 'wx-d';
     cell.innerHTML = '<span class="wx-when"></span><i class="mdi"></i><small></small><span class="wx-lo"></span><span class="wx-bar"><span></span></span><b></b>';
     cell.querySelector('.wx-when').textContent = i === 0 ? 'Today' : at(`${t}T12:00`).toLocaleDateString([], { weekday: 'short' });
-    cell.querySelector('i').className = `mdi mdi-${k.icon} wx-${tone(d.weather_code[i], true)}`;
+    cell.querySelector('i').className = `mdi mdi-${k.icon}`;
     cell.querySelector('small').textContent = rain >= 20 ? `${rain}%` : '';
     cell.querySelector('.wx-lo').textContent = round(min);
     cell.querySelector('b').textContent = round(max);
     const fill = cell.querySelector('.wx-bar span');
     fill.style.left = `${((min - lo) / span) * 100}%`;
     fill.style.right = `${((hi - max) / span) * 100}%`;
-    fill.style.background = `linear-gradient(90deg, ${tempColor(min)}, ${tempColor(max)})`;
     cell.title = k.words;
     return cell;
   }));
