@@ -1614,3 +1614,22 @@ button.ap-cell.busy { opacity: 0.4; }
 .camera-live { position: absolute; right: 14px; top: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
 .camera-live i { font-size: 9px; color: #8E8E93; }
 .camera-wrap.playing .camera-live i { color: #FF453A; }
+
+/* ---------- Weather (Open-Meteo): now, the next hours, the next days ---------- */
+.tile.wx-tile { grid-column: span 6; display: flex; align-items: center; gap: calc(var(--cell) * 0.1); padding: calc(var(--cell) * 0.08) calc(var(--cell) * 0.1); cursor: default; container-type: inline-size; overflow: hidden; }
+.wx-now { flex: none; display: flex; align-items: center; gap: 10px; }
+.wx-icon { font-size: calc(var(--cell) * 0.36); line-height: 1; }
+.wx-temp { font-size: calc(var(--cell) * 0.24); font-weight: 600; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.wx-cond { margin-top: 3px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.wx-hilo { font-size: 13px; color: var(--text-2); white-space: pre; font-variant-numeric: tabular-nums; }
+.wx-hours, .wx-days { flex: 1 1 0; min-width: 0; display: flex; justify-content: space-between; gap: 2px; overflow: hidden; }
+.wx-days { flex: 0.8 1 0; padding-left: calc(var(--cell) * 0.08); border-left: 1px solid rgba(255, 255, 255, 0.18); }
+.wx-h, .wx-d { flex: 1 0 34px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-variant-numeric: tabular-nums; }
+.wx-when { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.wx-h i, .wx-d i { font-size: 26px; line-height: 1.2; }
+.wx-h b, .wx-d b { font-size: 16px; font-weight: 600; }
+.wx-lo { font-size: 13px; color: var(--text-2); }
+.wx-h small, .wx-d small { min-height: 13px; font-size: 11px; font-weight: 700; color: #40C8FF; }
+.wx-h:nth-child(n+9) { display: none; }
+@container (min-width: 900px) { .wx-h:nth-child(n+9) { display: flex; } }
+@container (max-width: 640px) { .wx-days { display: none; } }

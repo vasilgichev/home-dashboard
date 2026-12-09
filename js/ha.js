@@ -273,6 +273,8 @@ export class HAConnection extends EventTarget {
   }
 
   getStates() { return this.send({ type: 'get_states' }); }
+  /** Home Assistant's own settings: location, units, time zone. */
+  getConfig() { return this.send({ type: 'get_config' }); }
 
   /** Recorded values since `start` (a Date): { entity_id: [{ s, lu }] }. */
   history(entityIds, start) {

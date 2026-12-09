@@ -14,6 +14,7 @@ const { initNetwork, networkTile, networkEnabled, networkStateChanged } = await 
 const { initTVs, tvTile, tvsEnabled, tvStateChanged } = await import(`./tv.js${v}`);
 const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
 const { initShopping, shoppingEnabled, shoppingPage, shoppingStateChanged } = await import(`./shopping.js${v}`);
+const { initWeather, weatherTile: forecastTile, weatherEnabled, weatherStateChanged } = await import(`./weather.js${v}`);
 
 const config = {
   title: 'My Home',
@@ -1232,7 +1233,14 @@ function homeTiles() {
   if (config.homeShows === 'heating') {
     const section = heatingSection();
     const heating = section ? [section] : [];
-    if (heating.length) return [...heating, ...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : []), ...(networkEnabled() ? [networkTile()] : [])];
+    if (heating.length) {
+      const pairs = [...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : []), ...(networkEnabled() ? [networkTile()] : [])];
+      // The forecast takes a row of six: only when the screen has room left for it (e.g. an
+      // iPad on "More Space"), so it never pushes the page past the bottom.
+      const cols = Number(getComputedStyle(document.documentElement).getPropertyValue('--cols')) || 6;
+      const room = store.capacity - 8 - pairs.length * 2 >= Math.min(6, cols);
+      return [...heating, ...pairs, ...(room && weatherEnabled() ? [forecastTile()] : [])];
+    }
   }
   const out = [];
   const thermo = primaryThermostat();
@@ -1579,6 +1587,7 @@ function onStateChanged(event) {
   shoppingStateChanged(id);
   tvStateChanged(id);
   networkStateChanged(id);
+  weatherStateChanged(id);
   queueRefresh();
 }
 
@@ -1915,6 +1924,7 @@ async function start() {
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
   initAppliances({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
+  initWeather({ config, state, report, haConfig: () => store.conn?.getConfig?.().catch(() => null) ?? Promise.resolve(null) });
   initNetwork({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress, history: (ids, start) => store.conn.history(ids, start) });
   initTVs({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress, report: (m) => report(m) });
   initHealth({ config, state, history: (ids, start) => store.conn.history(ids, start) });
