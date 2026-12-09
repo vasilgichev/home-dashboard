@@ -1235,12 +1235,12 @@ function homeTiles() {
     const heating = section ? [section] : [];
     if (heating.length) {
       const pairs = [...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : []), ...(networkEnabled() ? [networkTile()] : [])];
-      // The forecast takes a row of six: only when the screen has room left for it (e.g. an
-      // iPad on "More Space"), so it never pushes the page past the bottom.
+      // The forecast (three wide, two high if it fits): only when the screen has room left for
+      // it (e.g. an iPad on "More Space"), so it never pushes the page past the bottom.
       const cols = Number(getComputedStyle(document.documentElement).getPropertyValue('--cols')) || 6;
       const free = store.capacity - 8 - pairs.length * 2;
-      const room = free >= Math.min(6, cols);
-      return [...heating, ...pairs, ...(room && weatherEnabled() ? [forecastTile({ tall: free >= Math.min(6, cols) * 2 })] : [])];
+      const wide = Math.min(3, cols);
+      return [...heating, ...pairs, ...(free >= wide && weatherEnabled() ? [forecastTile({ tall: free >= wide * 2 })] : [])];
     }
   }
   const out = [];

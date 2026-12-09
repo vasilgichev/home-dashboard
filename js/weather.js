@@ -101,8 +101,7 @@ export function weatherTile({ tall = false } = {}) {
   el.className = `tile glass wx-tile${tall ? ' tall' : ''}`;
   el.innerHTML = `
     <div class="wx-now">
-      <i class="mdi wx-sky"></i>
-      <div class="wx-temp"></div>
+      <div class="wx-big"><i class="mdi wx-sky"></i><div class="wx-temp"></div></div>
       <div class="wx-cond"><i class="mdi"></i><span></span></div>
       <div class="wx-hilo"></div>
     </div>
@@ -110,9 +109,9 @@ export function weatherTile({ tall = false } = {}) {
       <div class="wx-hours"></div>
       <div class="wx-days"></div>
     </div>`;
-  // Six tiles wide, or the whole row when there are fewer columns (portrait).
+  // Three tiles wide (two rows tall when there's room).
   const cols = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cols'), 10) || 6;
-  el.style.gridColumn = `span ${Math.min(6, cols)}`;
+  el.style.gridColumn = `span ${Math.min(3, cols)}`;
   if (tall) el.style.gridRow = 'span 2';
   tiles.add(el);
   paint(el);
