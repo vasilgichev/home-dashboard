@@ -138,10 +138,10 @@ window.DASHBOARD_CONFIG = {
     },
     names: {
       'media_player.sonos_living_room_2': 'Sonos Living Room', // the Arc, with its two Era 300 surrounds
-      'media_player.sonos_office': 'Sonos Office',
+      'media_player.sonos_office': 'Sonos Master Bedroom', // the Sonos One (it was in the office)
       'media_player.sonos_garage': 'Sonos Garage',
       'media_player.sonos_move_2': 'Sonos Garden', // the Move
-      'media_player.homepod_mb': 'HomePod Master Bedroom',
+      'media_player.homepod_mb': 'HomePod Office', // the HomePod mini (it was in the bedroom)
     },
   },
 
@@ -300,7 +300,7 @@ window.DASHBOARD_CONFIG = {
     'media_player.living_room',
     'media_player.vasils_macbook_pro',
     'light.coffee_system_light', // the coffee machine's cup light: only works while it's on
-    'media_player.homepod_mb_apple_tv', // the bedroom HomePod again, through the Apple TV integration: use HomePod MB
+    'media_player.homepod_mb_apple_tv', // the HomePod again, through the Apple TV integration: use media_player.homepod_mb
     'remote.homepod_mb_apple_tv',
   ],
   hiddenAreas: [],
