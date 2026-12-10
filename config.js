@@ -273,7 +273,7 @@ window.DASHBOARD_CONFIG = {
     { name: 'Weather station', entity: 'sensor.garden_weather_station_battery' },
     { name: 'Garage door sensor', entity: 'sensor.garage_door_battery' },
     { name: 'Garden speaker', entity: 'sensor.sonos_move_2_battery', charging: 'binary_sensor.sonos_move_2_charging' },
-    { name: 'Presence sensor', entity: 'sensor.presence_multi_sensor_fp300_battery' },
+    { name: 'Presence sensor', entity: 'sensor.bottom_stairs_sensor_battery' },
   ],
 
   // Shopping face: a Home Assistant to-do list.
