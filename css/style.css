@@ -1670,12 +1670,12 @@ button.ap-cell.busy { opacity: 0.4; }
 .wx-strip .wx-h small { display: none; }
 .wx-strip .wx-h i { font-size: 18px; }
 .wx-strip .wx-days { flex: 1; display: flex; justify-content: space-between; gap: 2px; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.18); }
-.wx-strip .wx-d { flex: 1 0 40px; display: grid; grid-template: "when when" auto "icon icon" auto "hi lo" auto / auto auto; justify-content: center; align-content: center; column-gap: 4px; row-gap: 1px; font-size: 13px; }
+.wx-strip .wx-d { flex: 1 0 40px; display: grid; grid-template: "when when" auto "icon icon" auto "lo hi" auto / auto auto; justify-content: center; align-content: center; column-gap: 4px; row-gap: 1px; font-size: 13px; }
 .wx-strip .wx-d:nth-child(n+6) { display: grid; }
 .wx-strip .wx-d .wx-when { grid-area: when; text-align: center; font-size: 11px; color: var(--text-2); }
 .wx-strip .wx-d i { grid-area: icon; font-size: 18px; line-height: 1.1; }
 .wx-strip .wx-d b { grid-area: hi; }
-.wx-strip .wx-d .wx-lo { grid-area: lo; text-align: left; }
+.wx-strip .wx-d .wx-lo { grid-area: lo; text-align: right; }
 .wx-strip .wx-d small, .wx-strip .wx-bar { display: none; }
 
 /* ---------- Power cut bar: top of every page ---------- */

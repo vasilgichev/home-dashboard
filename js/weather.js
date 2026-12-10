@@ -170,7 +170,7 @@ function paint(el) {
   el.querySelector('.wx-sky').className = `mdi wx-sky mdi-${cur.icon}`;
   cond.querySelector('span').textContent = cur.words;
   const d = data.daily || {};
-  el.querySelector('.wx-hilo').textContent = d.temperature_2m_max ? `H:${round(d.temperature_2m_max[0])}  L:${round(d.temperature_2m_min[0])}` : '';
+  el.querySelector('.wx-hilo').textContent = d.temperature_2m_max ? `L:${round(d.temperature_2m_min[0])}  H:${round(d.temperature_2m_max[0])}` : '';
   el.title = 'Forecast: Open-Meteo';
 
   // The next hours: from the coming hour on.
