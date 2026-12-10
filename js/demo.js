@@ -278,6 +278,8 @@ export class DemoConnection extends EventTarget {
       if (id.endsWith('weight')) for (let t = from; t < now; t += 86400) rows.push({ s: String(79.6 - ((t - from) / (now - from)) * 1.2 + Math.sin(t / 50000) * 0.3), lu: t });
       if (id === 'sensor.internet_download') for (let t = from; t < now; t += 3600) rows.push({ s: String(Math.round(760 + 25 * Math.sin(t / 20000) - (Math.abs(t % 86400 - 72000) < 7200 ? 180 : 0))), lu: t });
       if (id === 'sensor.internet_upload') for (let t = from; t < now; t += 3600) rows.push({ s: String(Math.round(805 + 12 * Math.cos(t / 15000))), lu: t });
+      // A four-hour power cut yesterday morning.
+      if (/shelly|sonos|ufh/.test(id)) { const d0 = new Date(); d0.setDate(d0.getDate() - 1); d0.setHours(10, 1, 0, 0); const t0 = d0.getTime() / 1000; rows.push({ s: 'on', lu: from }, { s: 'unavailable', lu: t0 + (id.length % 5) * 40 }, { s: 'on', lu: t0 + 13830 + (id.length % 3) * 30 }); }
       if (id.endsWith('heart_rate')) for (let t = from; t < now; t += 1800) rows.push({ s: String(Math.round(64 + 14 * Math.max(0, Math.sin(t / 9000)) + (t % 7))), lu: t });
       out[id] = rows;
     });

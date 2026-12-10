@@ -1677,3 +1677,17 @@ button.ap-cell.busy { opacity: 0.4; }
 .wx-strip .wx-d b { grid-area: hi; }
 .wx-strip .wx-d .wx-lo { grid-area: lo; text-align: left; }
 .wx-strip .wx-d small, .wx-strip .wx-bar { display: none; }
+
+/* ---------- Power cut bar: top of every page ---------- */
+.power-bar { position: fixed; z-index: 90; top: calc(var(--safe-top) + 10px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 260px); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 16px; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.power-bar[hidden] { display: none; }
+.power-bar[data-kind="now"] { background: rgba(255, 59, 48, 0.92); animation: power-pulse 2s ease-in-out infinite; padding-right: 16px; }
+.power-bar[data-kind="was"] { background: rgba(255, 149, 0, 0.92); }
+.power-bar > .mdi { font-size: 26px; }
+.pw-text { display: flex; flex-direction: column; min-width: 0; }
+.pw-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-sub { font-size: 12px; font-weight: 500; opacity: 0.9; }
+.pw-sub:empty { display: none; }
+.pw-close { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.18); color: #fff; font-size: 18px; display: grid; place-items: center; cursor: pointer; }
+.pw-close[hidden] { display: none; }
+@keyframes power-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 59, 48, 0.35), 0 6px 24px rgba(0, 0, 0, 0.3); } }

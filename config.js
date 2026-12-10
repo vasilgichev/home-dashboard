@@ -242,6 +242,23 @@ window.DASHBOARD_CONFIG = {
     reboot: 'button.reboot', // "Restart router" in the panel (asks for a second tap)
   },
 
+  // Power cuts: Home Assistant stays up, but these mains-powered devices drop off together.
+  // When minOut of them are unavailable at once, a bar at the top says the power is out;
+  // afterwards it says when and for how long (tap × to dismiss).
+  power: {
+    watch: [
+      'switch.shelly1g4_ccba97c491c0',
+      'media_player.sonos_office',
+      'media_player.sonos_living_room',
+      'media_player.sonos_living_room_2',
+      'climate.ufh_thermostat',
+      'climate.ufh_thermostat_2',
+      'climate.ufh_thermostat_3',
+    ],
+    minOut: 4,
+    note: 'The floor heating may have gone back to 20° – check the thermostats',
+  },
+
   // Garden weather station, on the clock face.
   weatherStation: {
     temperature: 'sensor.garden_weather_station_temperature',

@@ -14,6 +14,7 @@ const { initNetwork, networkTile, networkEnabled, networkStateChanged } = await 
 const { initTVs, tvTile, tvsEnabled, tvStateChanged } = await import(`./tv.js${v}`);
 const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
 const { initShopping, shoppingEnabled, shoppingPage, shoppingStateChanged } = await import(`./shopping.js${v}`);
+const { initPower, powerStateChanged, powerLoaded } = await import(`./power.js${v}`);
 const { initWeather, weatherTile: forecastTile, weatherStrip, STRIP_H, weatherEnabled, weatherStateChanged } = await import(`./weather.js${v}`);
 
 const config = {
@@ -1599,6 +1600,7 @@ function onStateChanged(event) {
   tvStateChanged(id);
   networkStateChanged(id);
   weatherStateChanged(id);
+  powerStateChanged(id);
   queueRefresh();
 }
 
@@ -1824,6 +1826,7 @@ async function loadEverything() {
     }
   }
   render();
+  powerLoaded();
 }
 
 /*
@@ -1935,6 +1938,7 @@ async function start() {
   setupFullscreen();
   initMusic({ config, state, call, conn: () => store.conn, url, toast, openPanel, bindPress, report: (m) => report(m) });
   initAppliances({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress });
+  initPower({ config, state, history: (ids, start) => store.conn.history(ids, start) });
   initWeather({ config, state, report, haConfig: () => store.conn?.getConfig?.().catch(() => null) ?? Promise.resolve(null) });
   initNetwork({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress, history: (ids, start) => store.conn.history(ids, start) });
   initTVs({ config, state, callService: (d, sv, data) => store.conn.callService(d, sv, data), toast, openPanel, bindPress, report: (m) => report(m) });
