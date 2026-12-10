@@ -14,7 +14,7 @@ const { initNetwork, networkTile, networkEnabled, networkStateChanged } = await 
 const { initTVs, tvTile, tvsEnabled, tvStateChanged } = await import(`./tv.js${v}`);
 const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
 const { initShopping, shoppingEnabled, shoppingPage, shoppingStateChanged } = await import(`./shopping.js${v}`);
-const { initWeather, weatherTile: forecastTile, weatherEnabled, weatherStateChanged } = await import(`./weather.js${v}`);
+const { initWeather, weatherTile: forecastTile, weatherStrip, STRIP_H, weatherEnabled, weatherStateChanged } = await import(`./weather.js${v}`);
 
 const config = {
   title: 'My Home',
@@ -1229,14 +1229,18 @@ function paintHeatHead(sec) {
   sec.classList.toggle('active', n > 0);
 }
 
+/** Room for the slim forecast bar above the Home tiles. */
+function stripFits() { return !!store.strip; }
+
 function homeTiles() {
   if (config.homeShows === 'heating') {
     const section = heatingSection();
     const heating = section ? [section] : [];
     if (heating.length) {
       const pairs = [...(config.garage ? [garageTile()] : []), ...(musicEnabled() ? [musicTile()] : []), ...(appliancesEnabled() ? [appliancesTile()] : []), ...(tvsEnabled() ? [tvTile()] : []), ...(networkEnabled() ? [networkTile()] : [])];
-      // The forecast (three wide, two high if it fits): only when the screen has room left for
-      // it (e.g. an iPad on "More Space"), so it never pushes the page past the bottom.
+      // The forecast: a slim bar across the top when the screen has height to spare (an iPad on
+      // "More Space"); else a tile if there are free places; never pushing the page past the bottom.
+      if (weatherEnabled() && stripFits()) { store.homeStrip = true; return [...heating, ...pairs]; }
       const cols = Number(getComputedStyle(document.documentElement).getPropertyValue('--cols')) || 6;
       const free = store.capacity - 8 - pairs.length * 2;
       const wide = Math.min(3, cols);
@@ -1322,8 +1326,11 @@ function renderPage(page) {
   const grid = h('div', 'grid');
   inner.appendChild(grid);
 
-  if (page.type === 'home') homeTiles().forEach((t) => grid.appendChild(t));
-  else if (page.type === 'category') categoryTiles(page.cat).forEach((t) => grid.appendChild(t));
+  if (page.type === 'home') {
+    store.homeStrip = false;
+    homeTiles().forEach((t) => grid.appendChild(t));
+    if (store.homeStrip) inner.insertBefore(weatherStrip(), grid);
+  } else if (page.type === 'category') categoryTiles(page.cat).forEach((t) => grid.appendChild(t));
   else if (page.type === 'room') {
     const room = rooms().find((r) => r.id === page.areaId);
     if (room) roomTiles(room).forEach((t) => grid.appendChild(t));
@@ -1429,8 +1436,11 @@ function layout() {
   const usable = H - (pad + 30) - 76;
   const rows = Math.max(2, Math.floor((usable + gap) / (cell + gap)));
   const capacity = cols * rows;
-  const changed = capacity !== store.capacity;
+  const spare = usable - (rows * cell + (rows - 1) * gap); // height left under the last row
+  const strip = spare >= STRIP_H + gap;
+  const changed = capacity !== store.capacity || strip !== store.strip;
   store.capacity = capacity;
+  store.strip = strip;
   if (changed && store.pages.length) render();
   else goToPage(store.pageIndex, false);
 }

@@ -95,10 +95,27 @@ async function load() {
   return loading;
 }
 
+/** The slim bar across the top of Home: now, the next hours and the next days in one row. */
+export const STRIP_H = 64;
+export function weatherStrip() {
+  const el = build('glass wx-strip');
+  el.style.height = `${STRIP_H}px`;
+  return el;
+}
+
 /** A two-row tile when the page has room for it, else one row (no days). */
 export function weatherTile({ tall = false } = {}) {
+  const el = build(`tile glass wx-tile${tall ? ' tall' : ''}`);
+  // Three tiles wide (two rows tall when there's room).
+  const cols = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cols'), 10) || 6;
+  el.style.gridColumn = `span ${Math.min(3, cols)}`;
+  if (tall) el.style.gridRow = 'span 2';
+  return el;
+}
+
+function build(className) {
   const el = document.createElement('div');
-  el.className = `tile glass wx-tile${tall ? ' tall' : ''}`;
+  el.className = className;
   el.innerHTML = `
     <div class="wx-now">
       <div class="wx-big"><i class="mdi wx-sky"></i><div class="wx-temp"></div></div>
@@ -109,10 +126,6 @@ export function weatherTile({ tall = false } = {}) {
       <div class="wx-hours"></div>
       <div class="wx-days"></div>
     </div>`;
-  // Three tiles wide (two rows tall when there's room).
-  const cols = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--cols'), 10) || 6;
-  el.style.gridColumn = `span ${Math.min(3, cols)}`;
-  if (tall) el.style.gridRow = 'span 2';
   tiles.add(el);
   paint(el);
   if (!data || Date.now() - loadedAt > REFRESH_MS) load();

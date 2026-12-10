@@ -1651,3 +1651,29 @@ button.ap-cell.busy { opacity: 0.4; }
 .wx-d b { font-weight: 600; }
 .wx-bar { position: relative; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.14); }
 .wx-bar span { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: rgba(255, 255, 255, 0.85); }
+
+/* ---------- Weather bar across the top of Home: now | next hours | next days, one row ---------- */
+.wx-strip { display: flex; align-items: stretch; gap: 14px; margin-bottom: var(--gap); padding: 6px 16px; border-radius: var(--radius); overflow: hidden; }
+.wx-strip .wx-now { flex: none; display: grid; grid-template: "big cond" auto "big hilo" auto / auto auto; align-content: center; align-items: center; column-gap: 12px; padding-right: 16px; border-right: 1px solid rgba(255, 255, 255, 0.18); }
+.wx-strip .wx-big { grid-area: big; }
+.wx-strip .wx-now > .wx-cond { grid-area: cond; align-self: end; }
+.wx-strip .wx-now > .wx-hilo { grid-area: hilo; align-self: start; }
+.wx-strip .wx-sky { font-size: 30px; }
+.wx-strip .wx-temp { font-size: 30px; }
+.wx-strip .wx-cond { margin: 0; }
+.wx-strip .wx-big { gap: 8px; }
+.wx-strip .wx-side { display: flex; flex: 1; min-width: 0; gap: 14px; }
+.wx-strip .wx-hours { flex: 1.4; }
+.wx-strip .wx-h:nth-child(n+6) { display: flex; }
+.wx-strip .wx-h:nth-child(n+11) { display: none; }
+.wx-strip .wx-h { padding: 2px 0; justify-content: center; gap: 1px; }
+.wx-strip .wx-h small { display: none; }
+.wx-strip .wx-h i { font-size: 18px; }
+.wx-strip .wx-days { flex: 1; display: flex; justify-content: space-between; gap: 2px; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.18); }
+.wx-strip .wx-d { flex: 1 0 40px; display: grid; grid-template: "when when" auto "icon icon" auto "hi lo" auto / auto auto; justify-content: center; align-content: center; column-gap: 4px; row-gap: 1px; font-size: 13px; }
+.wx-strip .wx-d:nth-child(n+6) { display: grid; }
+.wx-strip .wx-d .wx-when { grid-area: when; text-align: center; font-size: 11px; color: var(--text-2); }
+.wx-strip .wx-d i { grid-area: icon; font-size: 18px; line-height: 1.1; }
+.wx-strip .wx-d b { grid-area: hi; }
+.wx-strip .wx-d .wx-lo { grid-area: lo; text-align: left; }
+.wx-strip .wx-d small, .wx-strip .wx-bar { display: none; }
