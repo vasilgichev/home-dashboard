@@ -1753,6 +1753,14 @@ function showStatus(message, { error = false, action = null } = {}) {
 let lastTouch = Date.now();
 let chromeTimer = null;
 function touched() {
+  const idle = Date.now() - lastTouch;
+  if (idle > 3 * 60000 && store.conn?.checkAlive) {
+    // The first touch after a while: make sure the connection still works before the tap's
+    // command goes out (it waits for that), and note how it went in the log.
+    const was = store.conn.connected ? (store.conn.suspect ? 'checking' : 'open') : 'closed';
+    store.conn.checkAlive();
+    report(`first touch after ${Math.round(idle / 60000)} min idle: connection ${was}, page ${document.hidden ? 'hidden' : 'shown'}`);
+  }
   lastTouch = Date.now();
   document.body.classList.add('show-chrome');
   clearTimeout(chromeTimer);
@@ -1814,10 +1822,10 @@ function onRegistryChanged(event) {
   }, 1000);
 }
 
-async function loadEverything() {
+async function loadEverything({ refresh = false } = {}) {
   const conn = store.conn;
   const [states] = await Promise.all([conn.getStates(), loadRegistries()]);
-  store.states = Object.fromEntries(states.map((s) => [s.entity_id, s]));
+  const next = Object.fromEntries(states.map((s) => [s.entity_id, s]));
   await conn.subscribeEvents('state_changed', onStateChanged);
   if (conn instanceof DemoConnection) window.demo = conn; // for trying things from the console
   if (!(conn instanceof DemoConnection)) {
@@ -1825,6 +1833,24 @@ async function loadEverything() {
       try { await conn.subscribeEvents(type, onRegistryChanged); } catch { /* not allowed for this user */ }
     }
   }
+  if (refresh && store.pages.length) {
+    // Back after a dropped connection: the same entities → update the tiles in place, so a
+    // finger already on a tile isn't left on one that has just been replaced.
+    const ids = Object.keys(next);
+    const same = ids.length === Object.keys(store.states).length && ids.every((id) => id in store.states);
+    if (same) {
+      for (const id of ids) {
+        const cur = store.states[id];
+        if (next[id].last_updated !== cur.last_updated && Date.parse(next[id].last_updated) > Date.parse(cur.last_updated)) {
+          onStateChanged({ data: { entity_id: id, new_state: next[id] } });
+        }
+      }
+      report('reconnected: updated in place');
+      powerLoaded();
+      return;
+    }
+  }
+  store.states = next;
   render();
   powerLoaded();
 }
@@ -1975,7 +2001,7 @@ async function start() {
       config.tvs = DEMO_TVS;
       config.network = DEMO_NETWORK;
       // The demo's weather station has no room: keep it out of the heating header.
-      config.hiddenEntities = [...config.hiddenEntities, config.weatherStation?.temperature, config.weatherStation?.humidity].filter(Boolean);
+      config.hiddenEntities = [...config.hiddenEntities, config.weatherStation?.temperature, config.weatherStation?.humidity, 'media_player.bedroom_homepod_apple_tv'].filter(Boolean);
       document.body.classList.add('is-demo');
     } else {
       const auth = await resolveAuth(config);
@@ -1985,7 +2011,7 @@ async function start() {
       store.conn.addEventListener('disconnected', () => { showStatus('Reconnecting…'); paintGarage(); });
       store.conn.addEventListener('reconnected', async () => {
         try {
-          await loadEverything();
+          await loadEverything({ refresh: true });
           showStatus('');
         } catch (err) {
           console.error('Reload after reconnect failed', err);
@@ -2024,9 +2050,9 @@ async function start() {
     tickClock();
   }
 
-  document.addEventListener('visibilitychange', async () => {
+  document.addEventListener('visibilitychange', () => {
     if (document.hidden || !store.conn) return;
-    try { await store.conn.ping(); } catch { store.conn.reconnectNow(); }
+    store.conn.checkAlive?.();
     keepAwake();
   });
   keepAwake();

@@ -125,6 +125,18 @@ const MODEL_ICONS = {
 const modelOf = (id) => ctx.config.music?.models?.[id];
 
 const cfg = () => ctx.config.music || {};
+
+/**
+ * A speaker's volume (0..1). Some speakers only report changes made on the speaker itself
+ * (its buttons, Siri, the Home app) through another entity: config music.volumeFrom names it
+ * (the HomePod through Music Assistant hears only its own changes; its Apple TV entity hears all).
+ */
+function volumeOf(id) {
+  const other = cfg().volumeFrom?.[id];
+  const o = other && ctx.state(other);
+  const v = o && !['off', 'unavailable', 'unknown'].includes(o.state) ? o.attributes.volume_level : null;
+  return v != null ? v : ctx.state(id)?.attributes.volume_level;
+}
 export const musicEnabled = () => (cfg().speakers || []).some((id) => ctx.state(id));
 const speakers = () => (cfg().speakers || []).map((id) => ctx.state(id)).filter(Boolean);
 const nameOf = (e) => cfg().names?.[e.entity_id] || e.attributes.friendly_name || e.entity_id;
@@ -580,7 +592,7 @@ function buildPanel(body) {
       }
 
       // What goes under the name: AirPlay for the iPad, a volume slider for a speaker.
-      const mode = !on ? 'none' : id === IPAD ? 'ipad' : e?.attributes.volume_level != null ? 'volume' : 'none';
+      const mode = !on ? 'none' : id === IPAD ? 'ipad' : volumeOf(id) != null ? 'volume' : 'none';
       if (mode !== r.mode) {
         r.mode = mode;
         r.input = null;
@@ -598,7 +610,7 @@ function buildPanel(body) {
         const label = r.extra.querySelector('.mu-airplay span');
         if (label) label.textContent = ipadOnAirPlay() ? 'Playing on an AirPlay speaker — change' : 'Send to an AirPlay speaker…';
       }
-      if (mode === 'volume' && r.input && touching !== id) r.input.value = Math.round(e.attributes.volume_level * 100);
+      if (mode === 'volume' && r.input && touching !== id) r.input.value = Math.round(volumeOf(id) * 100);
       return r.row;
     });
     // Only touch the list itself if the set or order of rows changed.
@@ -936,7 +948,9 @@ function repaint() {
 
 /** Called by the dashboard for every state change. */
 export function musicStateChanged(id) {
-  if (!ctx || !(cfg().speakers || []).includes(id)) return;
+  if (!ctx) return;
+  if (Object.values(cfg().volumeFrom || {}).includes(id)) { repaint(); return; }
+  if (!(cfg().speakers || []).includes(id)) return;
   remember(ctx.state(id));
   repaint();
 }

@@ -164,6 +164,7 @@ export class HAConnection extends EventTarget {
     this.ws = null;
     this.closedByUser = false;
     this.retry = 0;
+    this.suspect = false; // woke up: not sure the socket still works until a ping answers
   }
 
   async connect() {
@@ -231,11 +232,13 @@ export class HAConnection extends EventTarget {
     });
   }
 
-  scheduleReconnect() {
-    const delay = Math.min(30_000, 1000 * 2 ** this.retry++);
+  scheduleReconnect(now = false) {
+    const delay = now ? 0 : Math.min(30_000, 1000 * 2 ** this.retry++);
     setTimeout(async () => {
       try {
         await this.connect();
+        this.suspect = false;
+        this.dispatchEvent(new Event('ready'));
         this.dispatchEvent(new Event('reconnected'));
       } catch {
         this.scheduleReconnect();
@@ -256,14 +259,52 @@ export class HAConnection extends EventTarget {
     });
   }
 
-  async ping() {
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 5000));
+  async ping(ms = 5000) {
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
     await Promise.race([this.send({ type: 'ping' }), timeout]);
   }
 
-  /** Force a fresh connection (e.g. the iPad woke up and the socket is stale). */
+  /**
+   * The iPad woke up: the socket may be dead without knowing it. Until a ping answers,
+   * commands wait (callService) rather than vanish into it; no answer → a new socket at once.
+   */
+  async checkAlive() {
+    if (this.suspect) return;
+    this.suspect = true;
+    try {
+      await this.ping(2000);
+      this.suspect = false;
+      this.dispatchEvent(new Event('ready'));
+    } catch {
+      this.reconnectNow();
+    }
+  }
+
+  /** Connected and known to work, or after `ms` whatever the state (the caller then fails). */
+  ready(ms = 8000) {
+    if (this.connected && !this.suspect) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => { clearTimeout(t); this.removeEventListener('ready', done); resolve(); };
+      const t = setTimeout(done, ms);
+      this.addEventListener('ready', done);
+    });
+  }
+
+  /** Force a fresh connection now (e.g. the iPad woke up and the socket is stale). */
   reconnectNow() {
-    if (this.ws) this.ws.close();
+    const old = this.ws;
+    if (!old) return;
+    // Don't wait for a dead socket to finish closing (that can take a long time): drop it.
+    old.onclose = null;
+    old.onmessage = null;
+    try { old.close(); } catch { /* already gone */ }
+    this.ws = null;
+    for (const p of this.pending.values()) p.reject(new Error('Connection lost'));
+    this.pending.clear();
+    this.subscriptions.clear();
+    this.suspect = true;
+    this.dispatchEvent(new Event('disconnected'));
+    if (!this.closedByUser) this.scheduleReconnect(true);
   }
 
   async subscribeEvents(eventType, callback) {
@@ -334,19 +375,27 @@ export class HAConnection extends EventTarget {
 
   /** A service that answers with data (e.g. music_assistant.search). */
   async callServiceResponse(domain, service, serviceData = {}) {
+    await this.ready();
     const r = await this.send({ type: 'call_service', domain, service, service_data: serviceData, return_response: true });
     return r?.response;
   }
 
-  callService(domain, service, data = {}) {
+  /**
+   * A tap's command. Right after waking it waits for a working connection instead of being
+   * lost, and if the connection drops before Home Assistant answers it's sent once more on
+   * the new one (a socket that died never delivered it).
+   */
+  async callService(domain, service, data = {}) {
     const { entity_id, ...serviceData } = data;
-    return this.send({
-      type: 'call_service',
-      domain,
-      service,
-      service_data: serviceData,
-      target: entity_id ? { entity_id } : undefined,
-    });
+    const msg = { type: 'call_service', domain, service, service_data: serviceData, target: entity_id ? { entity_id } : undefined };
+    await this.ready();
+    try {
+      return await this.send(msg);
+    } catch (err) {
+      if (!['Connection lost', 'Not connected'].includes(err.message)) throw err;
+      await this.ready(10000);
+      return this.send(msg);
+    }
   }
 
   close() {

@@ -127,6 +127,11 @@ window.DASHBOARD_CONFIG = {
       'media_player.homepod_mb',
       'media_player.sonos_move_2',
     ],
+    // Where to read a speaker's volume when its own entity misses changes made on the speaker
+    // (the HomePod's buttons and Siri reach Home Assistant only through its Apple TV entity).
+    volumeFrom: {
+      'media_player.homepod_mb': 'media_player.homepod_mb_apple_tv',
+    },
     // Speaker models, for their icons: arc, arc-surround (Arc with surrounds and Sub), beam, one,
     // era300, move, roam, sub, homepod-mini, homepod.
     models: {

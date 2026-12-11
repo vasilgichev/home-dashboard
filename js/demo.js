@@ -44,6 +44,8 @@ const ENTITIES = [
   e('media_player.living_room_speaker', 'paused', { friendly_name: 'Living Room Speaker', device_class: 'speaker', media_title: 'Weightless', media_artist: 'Marconi Union', volume_level: 0.4, supported_features: 152463, repeat: 'off', media_duration: 485, media_position: 96, media_position_updated_at: new Date().toISOString(), group_members: ['media_player.living_room_speaker'], active_queue: 'q1', mass_player_type: 'player' }, 'living_room'),
   e('media_player.kitchen_speaker', 'idle', { friendly_name: 'Kitchen', device_class: 'speaker', volume_level: 0.25, supported_features: 152463, group_members: ['media_player.kitchen_speaker'], active_queue: 'q2', mass_player_type: 'player' }, 'kitchen'),
   e('media_player.bedroom_speaker', 'idle', { friendly_name: 'Bedroom HomePod', device_class: 'speaker', volume_level: 0.3, supported_features: 152463 }, 'bedroom'),
+  // The same HomePod through the Apple TV integration: the only one that hears its own buttons.
+  e('media_player.bedroom_homepod_apple_tv', 'idle', { friendly_name: 'Bedroom HomePod (Apple TV)', volume_level: 0.3 }, null),
   e('climate.living_room', 'heat', { friendly_name: 'Living Room Thermostat', current_temperature: 20.5, temperature: 21.5, hvac_action: 'heating', hvac_modes: ['off', 'heat', 'cool', 'heat_cool'], min_temp: 7, max_temp: 30, target_temp_step: 0.5, current_humidity: 46 }, 'living_room'),
   e('cover.living_room_blinds', 'open', { friendly_name: 'Living Room Blinds', device_class: 'blind', current_position: 60, supported_features: 15 }, 'living_room'),
   e('sensor.living_room_temperature', '20.5', { friendly_name: 'Living Room Temperature', device_class: 'temperature', unit_of_measurement: '°C' }, 'living_room'),
@@ -201,6 +203,7 @@ export const DEMO_MUSIC = {
   assistant: 'demo-assistant',
   speakers: ['media_player.living_room_speaker', 'media_player.kitchen_speaker', 'media_player.bedroom_speaker'],
   names: { 'media_player.living_room_speaker': 'Living Room' },
+  volumeFrom: { 'media_player.bedroom_speaker': 'media_player.bedroom_homepod_apple_tv' },
   models: { 'media_player.living_room_speaker': 'arc-surround', 'media_player.kitchen_speaker': 'one', 'media_player.bedroom_speaker': 'homepod-mini' },
 };
 
