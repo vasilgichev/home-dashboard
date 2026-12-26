@@ -296,6 +296,7 @@ window.DASHBOARD_CONFIG = {
   // Entities and rooms you never want to see.
   hiddenEntities: [
     'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
+    'cover.garage_door', // the same door for Apple Home; the garage tile already shows it
     'media_player.unnamed_room', // Era 300 surrounds: they play with the Arc
     'media_player.unnamed_room_2',
     // Music Assistant copies of the TVs, Apple TV and Mac (not used for music)
