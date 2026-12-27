@@ -1750,6 +1750,23 @@ function showStatus(message, { error = false, action = null } = {}) {
   }
 }
 
+// One prompt for "sign in again", so a rejected reconnect shows exactly what a failed
+// startup shows instead of a copy of it.
+function showSignInAgain() {
+  showStatus('Home Assistant needs you to sign in again.', {
+    error: true,
+    action: {
+      label: 'Sign In',
+      run: () => {
+        clearAuth();
+        const s = loadSettings();
+        if (s.token) saveSettings({ ...s, token: '' });
+        location.replace(location.pathname);
+      },
+    },
+  });
+}
+
 /* ---------------- idle & chrome ---------------- */
 
 let lastTouch = Date.now();
@@ -1826,9 +1843,28 @@ function onRegistryChanged(event) {
 
 async function loadEverything({ refresh = false } = {}) {
   const conn = store.conn;
+  // Subscribe before asking for the snapshot, and buffer what arrives while it loads, so no
+  // change is missed between the two. The buffer is local to this call.
+  const pending = [];
+  let live = false;
+  const onEvent = (event) => {
+    if (live) onStateChanged(event);
+    else pending.push(event);
+  };
+  await conn.subscribeEvents('state_changed', onEvent);
   const [states] = await Promise.all([conn.getStates(), loadRegistries()]);
   const next = Object.fromEntries(states.map((s) => [s.entity_id, s]));
-  await conn.subscribeEvents('state_changed', onStateChanged);
+  // Replay what arrived while loading, then hand the socket straight to onStateChanged.
+  const flush = () => {
+    live = true;
+    for (const event of pending.splice(0)) {
+      const { entity_id: id, new_state: state } = event.data;
+      const held = store.states[id];
+      // A removal, or a change at least as new as the snapshot, still has to be applied.
+      if (state && held && Date.parse(state.last_updated) <= Date.parse(held.last_updated)) continue;
+      onStateChanged(event);
+    }
+  };
   if (conn instanceof DemoConnection) window.demo = conn; // for trying things from the console
   if (!(conn instanceof DemoConnection)) {
     for (const type of REGISTRY_EVENTS) {
@@ -1847,6 +1883,7 @@ async function loadEverything({ refresh = false } = {}) {
           onStateChanged({ data: { entity_id: id, new_state: next[id] } });
         }
       }
+      flush();
       report('reconnected: updated in place');
       powerLoaded();
       return;
@@ -1854,6 +1891,7 @@ async function loadEverything({ refresh = false } = {}) {
   }
   store.states = next;
   render();
+  flush();
   powerLoaded();
 }
 
@@ -2011,6 +2049,8 @@ async function start() {
       store.conn = new HAConnection(auth.hassUrl, auth.getToken);
       await store.conn.connect();
       store.conn.addEventListener('disconnected', () => { showStatus('Reconnecting…'); paintGarage(); });
+      // A login Home Assistant no longer accepts: stop and ask for a fresh sign-in.
+      store.conn.addEventListener('auth_invalid', showSignInAgain);
       store.conn.addEventListener('reconnected', async () => {
         try {
           await loadEverything({ refresh: true });
@@ -2031,18 +2071,7 @@ async function start() {
     // needs a fresh sign-in, not "can't reach": offer that straight away.
     const loginProblem = err.code === 'auth_invalid' || [400, 401, 403].includes(err.status);
     if (loginProblem) {
-      showStatus('Home Assistant needs you to sign in again.', {
-        error: true,
-        action: {
-          label: 'Sign In',
-          run: () => {
-            clearAuth();
-            const s = loadSettings();
-            if (s.token) saveSettings({ ...s, token: '' });
-            location.replace(location.pathname);
-          },
-        },
-      });
+      showSignInAgain();
     } else {
       showStatus(`Couldn't reach Home Assistant${store.hassUrl ? ` at ${store.hassUrl}` : ''}.`, { error: true, action: { label: 'Settings', run: openSettings } });
     }

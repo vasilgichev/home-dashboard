@@ -152,6 +152,24 @@ async function oauth(hassUrl) {
   };
 }
 
+/**
+ * Services that are safe to send twice: repeating them either does nothing when the call was
+ * already performed, or their state is set to what the user wanted anyway.
+ *
+ * Switches are left out on purpose: the garage opener is a momentary switch.turn_on pulse,
+ * so a second send is a second pulse — the door would be told to move again.
+ */
+const REPEATABLE = new Set([
+  'light.turn_on',
+  'light.turn_off',
+  'cover.open_cover',
+  'cover.close_cover',
+  'cover.set_cover_position',
+  'climate.set_temperature',
+  'climate.set_hvac_mode',
+  'media_player.volume_set',
+]);
+
 /** WebSocket connection with request/response matching and auto-reconnect. */
 export class HAConnection extends EventTarget {
   constructor(hassUrl, getToken) {
@@ -164,19 +182,63 @@ export class HAConnection extends EventTarget {
     this.ws = null;
     this.closedByUser = false;
     this.retry = 0;
+    this.timer = null; // the pending reconnect
+    this.attempt = 0; // number of the newest connect attempt
     this.suspect = false; // woke up: not sure the socket still works until a ping answers
   }
 
+  /** Everything in pending was written to a socket that is gone, so it can never be answered. */
+  dropPending() {
+    for (const p of this.pending.values()) {
+      p.reject(Object.assign(new Error('Connection lost'), { sent: true }));
+    }
+    this.pending.clear();
+    this.subscriptions.clear();
+  }
+
   async connect() {
-    const token = await this.getToken();
+    const attempt = ++this.attempt;
+    let token;
+    let tokenError = null;
+    try { token = await this.getToken(); } catch (err) { tokenError = err; }
+    if (attempt !== this.attempt) {
+      // A newer connect() took over while we were waiting for the token (even if getting it
+      // failed: a retry from here would replace the newer, working connection).
+      throw Object.assign(new Error('Superseded by a newer connection attempt'), { code: 'superseded' });
+    }
+    if (tokenError) throw tokenError;
     const wsUrl = this.hassUrl.replace(/^http/, 'ws') + '/api/websocket';
 
     await new Promise((resolve, reject) => {
       const ws = new WebSocket(wsUrl);
       let authed = false;
+      let timer = null;
       this.ws = ws;
 
+      // Give up on this socket: whatever we sent is on a socket that is gone.
+      const fail = (code, message) => {
+        clearTimeout(timer);
+        ws.onmessage = null;
+        ws.onerror = null;
+        ws.onclose = null;
+        try { ws.close(); } catch { /* already gone */ }
+        if (this.ws === ws) this.ws = null;
+        this.abort = null;
+        this.dropPending();
+        reject(Object.assign(new Error(message), { code }));
+      };
+
+      // A socket that never authenticates would otherwise hang this promise forever.
+      timer = setTimeout(() => fail('connect_failed', 'Could not connect to Home Assistant'), 10_000);
+
+      // reconnectNow()/close() need a way to settle a connect that is still in flight.
+      this.abort = () => {
+        clearTimeout(timer);
+        reject(Object.assign(new Error('Superseded'), { code: 'superseded' }));
+      };
+
       ws.onmessage = (ev) => {
+        if (ws !== this.ws) return; // a newer attempt owns the socket now
         const msg = JSON.parse(ev.data);
         switch (msg.type) {
           case 'auth_required':
@@ -185,14 +247,13 @@ export class HAConnection extends EventTarget {
           case 'auth_ok':
             authed = true;
             this.retry = 0;
+            clearTimeout(timer);
+            this.abort = null;
             resolve();
             break;
-          case 'auth_invalid': {
-            const err = new Error(msg.message || 'Invalid authentication');
-            err.code = 'auth_invalid';
-            reject(err);
+          case 'auth_invalid':
+            fail('auth_invalid', msg.message || 'Invalid authentication');
             break;
-          }
           case 'result': {
             const p = this.pending.get(msg.id);
             if (!p) break;
@@ -219,9 +280,10 @@ export class HAConnection extends EventTarget {
       ws.onerror = () => { /* onclose follows */ };
 
       ws.onclose = () => {
-        for (const p of this.pending.values()) p.reject(new Error('Connection lost'));
-        this.pending.clear();
-        this.subscriptions.clear();
+        if (ws !== this.ws) return; // a newer attempt owns the socket now
+        clearTimeout(timer);
+        this.abort = null;
+        this.dropPending();
         if (!authed) {
           reject(Object.assign(new Error('Could not connect to Home Assistant'), { code: 'connect_failed' }));
           return;
@@ -233,15 +295,22 @@ export class HAConnection extends EventTarget {
   }
 
   scheduleReconnect(now = false) {
+    clearTimeout(this.timer);
     const delay = now ? 0 : Math.min(30_000, 1000 * 2 ** this.retry++);
-    setTimeout(async () => {
+    this.timer = setTimeout(async () => {
+      this.timer = null;
       try {
         await this.connect();
         this.suspect = false;
         this.dispatchEvent(new Event('ready'));
         this.dispatchEvent(new Event('reconnected'));
-      } catch {
-        this.scheduleReconnect();
+      } catch (err) {
+        if (err?.code === 'superseded') return; // a newer attempt is already running
+        if (err?.code === 'auth_invalid') {
+          this.dispatchEvent(new Event('auth_invalid'));
+          return;
+        }
+        if (!this.closedByUser) this.scheduleReconnect();
       }
     }, delay);
   }
@@ -292,16 +361,19 @@ export class HAConnection extends EventTarget {
 
   /** Force a fresh connection now (e.g. the iPad woke up and the socket is stale). */
   reconnectNow() {
+    this.attempt++;
+    // Settle a connect that is still in flight before throwing its socket away.
+    this.abort?.();
     const old = this.ws;
-    if (!old) return;
-    // Don't wait for a dead socket to finish closing (that can take a long time): drop it.
-    old.onclose = null;
-    old.onmessage = null;
-    try { old.close(); } catch { /* already gone */ }
+    if (old) {
+      // Don't wait for a dead socket to finish closing (that can take a long time): drop it.
+      old.onmessage = null;
+      old.onerror = null;
+      old.onclose = null;
+      try { old.close(); } catch { /* already gone */ }
+    }
     this.ws = null;
-    for (const p of this.pending.values()) p.reject(new Error('Connection lost'));
-    this.pending.clear();
-    this.subscriptions.clear();
+    this.dropPending();
     this.suspect = true;
     this.dispatchEvent(new Event('disconnected'));
     if (!this.closedByUser) this.scheduleReconnect(true);
@@ -383,7 +455,12 @@ export class HAConnection extends EventTarget {
   /**
    * A tap's command. Right after waking it waits for a working connection instead of being
    * lost, and if the connection drops before Home Assistant answers it's sent once more on
-   * the new one (a socket that died never delivered it).
+   * the new one, if that is safe.
+   *
+   * A rejection from `send` says how far the message got: `err.sent` is true once it was
+   * written to the socket, falsy while it was still only queued ('Not connected'). A command
+   * that was written may already have run at Home Assistant, so only idempotent ones are sent
+   * again; anything else is reported instead of silently repeated.
    */
   async callService(domain, service, data = {}) {
     const { entity_id, ...serviceData } = data;
@@ -393,6 +470,8 @@ export class HAConnection extends EventTarget {
       return await this.send(msg);
     } catch (err) {
       if (!['Connection lost', 'Not connected'].includes(err.message)) throw err;
+      const repeatable = REPEATABLE.has(`${domain}.${service}`) && !Object.keys(data).some((key) => key.includes('step'));
+      if (err.sent && !repeatable) throw new Error('connection dropped, check it and try again');
       await this.ready(10000);
       return this.send(msg);
     }
@@ -400,6 +479,10 @@ export class HAConnection extends EventTarget {
 
   close() {
     this.closedByUser = true;
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.attempt++;
+    this.abort?.();
     if (this.ws) this.ws.close();
   }
 }
