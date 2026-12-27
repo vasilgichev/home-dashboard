@@ -1553,7 +1553,7 @@ function setupPhotos(layer) {
   let i = 0;
   const show = () => {
     const img = h('div', 'photo');
-    img.style.backgroundImage = `url("${url(photos[i % photos.length])}")`;
+    img.style.backgroundImage = M.cssUrl(url(photos[i % photos.length]));
     layer.appendChild(img);
     requestAnimationFrame(() => img.classList.add('in'));
     const old = [...layer.children].slice(0, -1);
@@ -1627,7 +1627,7 @@ function openSettings() {
     body.innerHTML = `
       <form class="settings">
         <label>Home Assistant URL
-          <input name="hassUrl" type="url" placeholder="${normalizeUrl(config.hassUrl)}" autocomplete="off" autocapitalize="off">
+          <input name="hassUrl" type="url" autocomplete="off" autocapitalize="off">
         </label>
         <label>Long-lived access token <small>(optional — leave empty to sign in with your Home Assistant account)</small>
           <input name="token" type="password" placeholder="eyJ0eXAiOiJKV1Qi…" autocomplete="off">
@@ -1656,6 +1656,8 @@ function openSettings() {
     const form = body.querySelector('form');
     renderDiagnostics(body.querySelector('.diagnostics'));
     form.hassUrl.value = settings.hassUrl || '';
+    // Set as a property, never through the template: a saved URL with quotes in it can't break out.
+    form.hassUrl.placeholder = normalizeUrl(config.hassUrl) || '';
     form.token.value = settings.token || '';
     form.demo.checked = !!settings.demo;
     form.hideUnavailable.checked = settings.hideUnavailable ?? config.hideUnavailable;

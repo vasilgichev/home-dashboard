@@ -393,7 +393,7 @@ function paintTile(el) {
   el.classList.toggle('playing', i.playing);
   el.classList.toggle('has-art', !!i.art);
   const art = el.querySelector('.mt-art');
-  art.style.backgroundImage = i.art ? `url("${i.art}")` : '';
+  art.style.backgroundImage = i.art ? M.cssUrl(i.art) : '';
   art.querySelector('i').className = `mdi ${i.icon}`;
   el.querySelector('.mt-title').textContent = i.title;
   el.querySelector('.mt-sub').textContent = i.sub;
@@ -867,7 +867,7 @@ function buildPanel(body) {
     const pending = id === IPAD ? null : startingFor(id);
     const idle = !pending && (id === IPAD ? !ipad.station : !busy(id));
     const art = body.querySelector('.mu-art');
-    art.style.backgroundImage = i.art && !idle ? `url("${i.art}")` : '';
+    art.style.backgroundImage = i.art && !idle ? M.cssUrl(i.art) : '';
     art.classList.toggle('has-art', !!i.art && !idle);
     art.classList.toggle('playing', i.playing);
     art.querySelector('i').className = `mdi ${idle ? 'mdi-music' : i.icon}`;

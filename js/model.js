@@ -402,3 +402,16 @@ export function shortName(e, areaName) {
 export function isOrphaned(e) {
   return e.state === 'unavailable' && e.attributes && e.attributes.restored === true;
 }
+
+/**
+ * A CSS url("…") for any URL, safely quoted. An attribute can carry quotes or
+ * backslashes (an integration could set any entity_picture), so they are escaped
+ * and raw line breaks are dropped: nothing in a URL can end the string early.
+ */
+export function cssUrl(u) {
+  const s = String(u)
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/[\r\n\f]/g, '');
+  return `url("${s}")`;
+}

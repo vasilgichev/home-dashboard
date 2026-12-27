@@ -1,6 +1,10 @@
 // Abstract 3D-shape wallpapers in the HomeView colour families.
 // Generated as SVG so they're crisp on any screen and need no image files.
 
+// Load model.js under the same version number as this file, so a month-old cached
+// copy can never pair with a new wallpaper.js after an update.
+const { cssUrl } = await import(`./model.js${new URL(import.meta.url).search}`);
+
 export const WALLPAPERS = {
   starlight: { label: 'Starlight', bg: ['#ece3d4', '#b8a68d'], light: '#fbf6ee', mid: '#d6c6ae', dark: '#8c785f', shadow: '#5b4a36' },
   silver: { label: 'Silver', bg: ['#eceef2', '#aeb3bd'], light: '#ffffff', mid: '#d3d6dd', dark: '#8d929c', shadow: '#4a4f58' },
@@ -33,7 +37,7 @@ export function wallpaperSvg(name) {
 const looksLikeUrl = (s) => typeof s === 'string' && /[/.]/.test(s);
 
 export function wallpaperCss(name) {
-  if (looksLikeUrl(name) && !WALLPAPERS[name]) return `url("${name}") center / cover no-repeat`;
+  if (looksLikeUrl(name) && !WALLPAPERS[name]) return `${cssUrl(name)} center / cover no-repeat`;
   if (!WALLPAPERS[name]) name = 'starlight'; // old or unknown names
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(wallpaperSvg(name))}") center / cover no-repeat`;
 }

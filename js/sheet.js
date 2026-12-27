@@ -422,7 +422,7 @@ function mediaControls(body, e) {
     const a = s.attributes;
     const art = card.querySelector('.media-art');
     if (a.entity_picture) {
-      art.style.backgroundImage = `url("${ctx.url(a.entity_picture)}")`;
+      art.style.backgroundImage = M.cssUrl(ctx.url(a.entity_picture));
       art.classList.add('has-art');
     } else {
       art.style.backgroundImage = '';
