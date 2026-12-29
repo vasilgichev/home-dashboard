@@ -43,6 +43,43 @@ export function shoppingPage(wrap) {
   refresh();
 }
 
+// What is being typed, kept while render() rebuilds the pages.
+let draft = null;
+
+// The input that is in the document now: replaced pages stay in views until the next paint.
+function openInput() {
+  for (const wrap of views) {
+    if (wrap.isConnected) return wrap.querySelector('input');
+  }
+  return undefined;
+}
+
+export function keepShoppingDraft() {
+  const input = openInput();
+  if (!input) return; // the Shopping page is missing for now: keep the draft we have
+  const focused = document.activeElement === input;
+  draft = input.value || focused
+    ? { text: input.value, start: input.selectionStart, end: input.selectionEnd, focused }
+    : null;
+}
+
+export function restoreShoppingDraft() {
+  if (!draft) return;
+  const input = openInput();
+  if (!input) {
+    // The list is briefly gone (Home Assistant restarting): keep the text for when it is
+    // back, but don't take the focus then.
+    draft.focused = false;
+    return;
+  }
+  input.value = draft.text;
+  if (draft.focused) {
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(draft.start, draft.end);
+  }
+  draft = null;
+}
+
 async function call(service, data) {
   try {
     await ctx.callService('todo', service, { entity_id: entity(), ...data });
