@@ -5,6 +5,7 @@ const DISHWASHER = 'sensor.bistritsa_dishwasher_operation_state';
 const LG = 'sensor.washer_current_status';
 const MIELE = 'sensor.washing_machine';
 const LIST = 'todo.shopping_list';
+const SPEAKER = 'media_player.sonos_office';
 
 const basics = (ha) => {
   ha.entity(LIST, '0');
@@ -15,6 +16,25 @@ const loaded = (dash) => until(() => dash.status() === '' && dash.doc.querySelec
 const button = (dash) => dash.$('#status button')?.textContent;
 const field = (dash) => dash.$('.sh-add input');
 const applianceText = (dash, id) => dash.$(`.ap-cell[data-status="${id}"] .ap-state`)?.textContent;
+
+const tap = (dash, el) => {
+  for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new dash.win.PointerEvent(type, { bubbles: true, button: 0 }));
+};
+
+/** Counts the keydown listeners on the document from here on, removed and aborted ones left out. */
+const countKeyListeners = ({ doc }) => {
+  const live = new Map(); // listener -> its signal, if it has one
+  const { addEventListener: add, removeEventListener: remove } = doc;
+  doc.addEventListener = (type, listener, options) => {
+    if (type === 'keydown') live.set(listener, options?.signal);
+    add.call(doc, type, listener, options);
+  };
+  doc.removeEventListener = (type, listener, options) => {
+    if (type === 'keydown') live.delete(listener);
+    remove.call(doc, type, listener, options);
+  };
+  return () => [...live.values()].filter((signal) => !signal?.aborted).length;
+};
 
 /** Opens the shopping list with "milk" typed but not added yet. */
 const typing = async (ha, open) => {
@@ -128,4 +148,31 @@ test('Appliances: losing the connection changes Off to No Response', async (ha, 
   await until(() => applianceText(dash, LG) === 'Off', 'Off');
   ha.set(LG, 'unavailable');
   await until(() => applianceText(dash, LG) === 'No Response', 'No Response');
+});
+
+test('Music: opening and closing the panel leaves no keyboard listeners behind', async (ha, open) => {
+  basics(ha);
+  ha.entity(SPEAKER, 'idle', { friendly_name: 'Test speaker', mass_player_type: 'player' });
+  const dash = await open();
+  await loaded(dash);
+  // Safari on a touch screen gets the panel's own keyboard, which listens on the document.
+  Object.defineProperty(dash.win.navigator, 'maxTouchPoints', { value: 5, configurable: true });
+  const listeners = countKeyListeners(dash);
+  const openPanel = async () => {
+    tap(dash, dash.$('.music-tile'));
+    await until(() => dash.$('.sheet.music'), 'the panel');
+  };
+  for (let i = 0; i < 3; i += 1) {
+    await openPanel();
+    equal(listeners(), 1, 'listeners while open');
+    dash.$('.sheet.music .sheet-close').click();
+    await until(() => !dash.$('.sheet.music'), 'the panel to close');
+    await until(() => listeners() === 0, 'the listener to be removed', 3000);
+  }
+
+  // Typing on an attached keyboard still works.
+  await openPanel();
+  [...dash.doc.querySelectorAll('.sheet.music .mu-tab')].find((el) => el.textContent === 'Search').click();
+  for (const key of ['a', 'b']) dash.doc.body.dispatchEvent(new dash.win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  equal(dash.$('.sheet.music .mu-search input').value, 'ab', 'search');
 });
