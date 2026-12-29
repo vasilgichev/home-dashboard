@@ -825,6 +825,7 @@ function buildPanel(body) {
   };
   const openKeyboard = () => { if (kbd.hidden && tab === 'search') { paintKeyboard(); kbd.hidden = false; searchBar.classList.add('typing'); } };
   const closeKeyboard = () => { kbd.hidden = true; searchBar.classList.remove('typing'); };
+  const closed = new AbortController(); // aborted once the panel is gone
   if (ownKeys) {
     // The box only shows the words: it never takes focus, because a focused text box (even a
     // read-only one) is what makes Safari on the iPad drop out of full screen.
@@ -846,7 +847,7 @@ function buildPanel(body) {
       kbd.hidden = true; // the real keys are in use: give the room back to the results
       setQuery(query + ev.key);
       searchBar.classList.add('typing');
-    });
+    }, { signal: closed.signal }); // on the document, so it would keep every closed panel in memory
   }
 
   paintKinds();
@@ -926,7 +927,7 @@ function buildPanel(body) {
   seekInput.addEventListener('touchend', letGo);
 
   const root = body.closest('.sheet-backdrop');
-  const ticker = setInterval(() => { if (!root?.isConnected) { clearInterval(ticker); return; } paintSeek(); }, 1000);
+  const ticker = setInterval(() => { if (!root?.isConnected) { clearInterval(ticker); closed.abort(); return; } paintSeek(); }, 1000);
   panel = () => { if (!root?.isConnected) { panel = null; return; } paint(); };
   player(); // so AirPlay availability is known
   paint();
