@@ -13,7 +13,7 @@ const { initAppliances, appliancesTile, appliancesEnabled, appliancesStateChange
 const { initNetwork, networkTile, networkEnabled, networkStateChanged } = await import(`./network.js${v}`);
 const { initTVs, tvTile, tvsEnabled, tvStateChanged } = await import(`./tv.js${v}`);
 const { initHealth, healthEnabled, healthCards, healthStateChanged } = await import(`./health.js${v}`);
-const { initShopping, shoppingEnabled, shoppingPage, shoppingStateChanged } = await import(`./shopping.js${v}`);
+const { initShopping, shoppingEnabled, shoppingPage, shoppingStateChanged, keepShoppingDraft, restoreShoppingDraft } = await import(`./shopping.js${v}`);
 const { initPower, powerStateChanged, powerLoaded } = await import(`./power.js${v}`);
 const { initWeather, weatherTile: forecastTile, weatherStrip, STRIP_H, weatherEnabled, weatherStateChanged } = await import(`./weather.js${v}`);
 
@@ -1355,6 +1355,7 @@ function renderPage(page) {
 }
 
 function render() {
+  keepShoppingDraft(); // before the page it is typed on is replaced
   tileEls.clear();
   clockEls.clear();
   timers.forEach(clearInterval);
@@ -1370,6 +1371,7 @@ function render() {
   let idx = store.pages.findIndex((p) => p.id === currentId);
   if (idx === -1) idx = Math.max(0, store.pages.findIndex((p) => p.type === 'home'));
   goToPage(idx, false);
+  restoreShoppingDraft(); // last: only an element in the document can take the focus
 }
 
 function sessionPage() {
