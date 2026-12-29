@@ -12,7 +12,9 @@ const KIND_ICON = {
 };
 
 // What each integration's status words mean.
-const OFF = ['off', 'power_off', 'inactive', 'sleep', 'unavailable', 'unknown', 'not_connected'];
+// 'not_connected' stays OFF: Miele reports it by itself every few minutes when a machine is
+// finished or switched off, so it is not a lost connection to Home Assistant.
+const OFF = ['off', 'power_off', 'inactive', 'sleep', 'unknown', 'not_connected'];
 const IDLE = ['ready', 'initial', 'on', 'standby', 'idle', 'cancel', 'aborting', 'programmed'];
 const PAUSED = ['pause', 'paused'];
 const DONE = ['finished', 'end', 'programme_ended', 'program_ended', 'complete', 'completed', 'rinse_hold', 'cool_down'];
@@ -24,6 +26,7 @@ const word = (raw) => String(raw || '').split('.').pop().toLowerCase().replace(/
 
 function phaseOf(raw) {
   const s = word(raw);
+  if (s === 'unavailable') return 'offline'; // no connection to Home Assistant
   if (OFF.includes(s)) return 'off';
   if (IDLE.includes(s)) return 'idle';
   if (PAUSED.includes(s)) return 'paused';
@@ -97,6 +100,8 @@ function describe(a) {
   const st = ctx.state(a.status);
   const raw = st ? st.state : 'unavailable';
   let phase = phaseOf(raw);
+  // Without a connection the last known problem, notice and times can't be trusted either.
+  if (phase === 'offline') return { phase, text: 'No Response', prog: null, ends: null };
   if (a.kind === 'coffee' && phase === 'done') phase = 'idle'; // a finished cup isn't news
   // "Running" with no time left to run, unchanged for 15 minutes, is a machine that finished
   // (LG can stay on "cool_down" or "detecting" overnight). Faults are caught above and below.
@@ -158,6 +163,7 @@ function shortText(d, left) {
     case 'error': return 'Fault';
     case 'attention': return 'Check';
     case 'idle': return 'Ready';
+    case 'offline': return 'No Response';
     default: return 'Off';
   }
 }
