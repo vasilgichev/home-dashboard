@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard tests</title>
+  <style>
+    body { margin: 20px; font: 15px/1.6 system-ui, sans-serif; }
+    .pass { color: #1a7f37; }
+    .fail { color: #cf222e; }
+    #stage { margin-top: 20px; }
+    iframe { border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h1>Dashboard tests</h1>
+  <div id="results"></div>
+  <div id="summary">Running…</div>
+  <div id="stage"></div>
+  <script type="module">
+    import { runAll } from './harness.js';
+    import './tests.js';
+    // ?only=Shopping runs just the tests with that in their name.
+    const params = new URLSearchParams(location.search);
+    const results = await runAll(params.get('only') || '');
+    const failed = results.filter((r) => !r.ok).length;
+    document.querySelector('#summary').textContent = `${results.length - failed} passed, ${failed} failed`;
+    // run.py waits for this.
+    if (params.has('report')) await fetch('report', { method: 'POST', body: JSON.stringify(results) });
+  </script>
+</body>
+</html>

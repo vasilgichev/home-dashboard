@@ -175,7 +175,11 @@ js/model.js         icons, colours and status text for each device type
 js/ha.js            Home Assistant connection and sign-in
 js/demo.js          pretend home for ?demo
 vendor/mdi/         Material Design Icons (bundled, works offline)
+tests/              browser tests with a pretend Home Assistant
 ```
+
+Run the tests with `python3 tests/run.py` (needs Python and Chrome), or open
+`tests/` in a browser while the folder is served. GitHub runs them on every change.
 
 This project isn't affiliated with Apple. It is inspired by the general look of
 HomeView and the Home app; the icons are Material Design Icons, the same set Home Assistant uses.
