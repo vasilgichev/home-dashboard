@@ -576,27 +576,45 @@ function humidityFor(e) {
 }
 
 /* ---------------- garage door ----------------
-   A door sensor plus a relay that pulses the opener (config.garage). The pulse just
-   means "go the other way", so it is only sent when the door's state is certain. */
+   Home Assistant's garage cover (config.garage.cover) works the opener and knows the position:
+   the door sensor's while that is online, else the remembered one. The opener is a toggle
+   ("go the other way"), so a command is only sent after a second tap, and never twice. */
 
-const garageRun = { dir: null, until: 0, armed: 0, armedFor: null, busy: false };
+const garageRun = { dir: null, until: 0, armed: 0, armedFor: null, lastTap: 0, busy: false };
+const GARAGE_TAP_GAP = 700; // ms: a double tap is one tap, so it can't confirm itself
+const GARAGE_PRESS_GAP = 25; // s: with the sensor offline, Home Assistant ignores commands this soon after a press
+
+/** measured: the door sensor says so; otherwise the position is only remembered. */
+function readGarage(get) {
+  const { cover, sensor, switch: relay } = config.garage;
+  const measured = ['on', 'off'].includes(get(sensor)?.state);
+  const position = get(cover)?.state;
+  if (!['open', 'closed'].includes(position) || !['on', 'off'].includes(get(relay)?.state)) return { status: 'down', measured };
+  if (!measured) return { status: position, measured };
+  return { status: get(sensor).state === 'on' ? 'open' : 'closed', measured };
+}
+const garageNow = () => readGarage((id) => store.states[id]);
 
 function garageStatus() {
-  const sensor = store.states[config.garage.sensor]?.state;
-  const relay = store.states[config.garage.switch]?.state;
-  if (!['on', 'off'].includes(sensor) || !['on', 'off'].includes(relay) || !store.conn?.connected) return 'down';
-  if (garageRun.dir === 'closing' && sensor === 'off') garageRun.dir = null; // it reports closed at the very end
+  const { status, measured } = garageNow();
+  if (status === 'down' || !store.conn?.connected) return 'down';
+  if (garageRun.dir === 'closing' && measured && status === 'closed') garageRun.dir = null; // it reports closed at the very end
   if (garageRun.dir && Date.now() < garageRun.until) return garageRun.dir;
-  return sensor === 'on' ? 'open' : 'closed';
+  return status;
 }
 
 async function pressGarage() {
+  const now = Date.now();
+  const quick = now - garageRun.lastTap < GARAGE_TAP_GAP;
+  garageRun.lastTap = now;
   const status = garageStatus();
-  if (garageRun.busy || (status !== 'open' && status !== 'closed')) return;
-  const { sensor, switch: relay, seconds = 15, confirm = true } = config.garage;
-  if (confirm && !(Date.now() < garageRun.armed && garageRun.armedFor === status)) {
-    garageRun.armed = Date.now() + 4000;
-    garageRun.armedFor = status;
+  if (quick || garageRun.busy || (status !== 'open' && status !== 'closed')) return;
+  const { cover, switch: relay, lastKnown, seconds = 15, confirm = true } = config.garage;
+  const { measured } = garageNow();
+  const seen = `${status} ${measured}`; // the second tap must confirm what the first one saw
+  if ((confirm || !measured) && !(now < garageRun.armed && garageRun.armedFor === seen)) {
+    garageRun.armed = now + 4000;
+    garageRun.armedFor = seen;
     paintGarage();
     setTimeout(paintGarage, 4050);
     return;
@@ -604,28 +622,37 @@ async function pressGarage() {
   garageRun.armed = 0;
   garageRun.busy = true;
   const dir = status === 'open' ? 'closing' : 'opening';
-  const startedAs = status === 'open' ? 'on' : 'off';
   try {
     // Check the door as it is right now, so a stale screen or connection can't move it the wrong way.
     const states = await Promise.race([
       store.conn.getStates(),
       new Promise((_, reject) => setTimeout(() => reject(new Error('no answer from Home Assistant')), 5000)),
     ]);
-    const fresh = (id) => states.find((s) => s.entity_id === id)?.state;
-    if (fresh(sensor) !== startedAs) throw new Error('the door has just changed, check it and try again');
-    if (fresh(relay) !== 'off') throw new Error('the opener is busy');
-    const wait = dir === 'closing' ? seconds * 2 : seconds;
+    const get = (id) => states.find((s) => s.entity_id === id);
+    const fresh = readGarage(get);
+    if (fresh.status !== status || fresh.measured !== measured) throw new Error('the door has just changed, check it and try again');
+    if (get(relay).state !== 'off') throw new Error('the opener is busy');
+    // Started from Apple Home, a closing door still reads "open" until it is shut: a press would turn it back.
+    const pressed = get(lastKnown)?.attributes.last_press || 0;
+    if (Date.now() / 1000 - pressed < (measured ? seconds : GARAGE_PRESS_GAP)) throw new Error('it has just been moved, wait a moment and try again');
+
+    const wait = (dir === 'closing' ? seconds * 2 : seconds) * 1000;
+    const until = Date.now() + wait;
     garageRun.dir = dir;
-    garageRun.until = Date.now() + wait * 1000;
+    garageRun.until = until;
     paintGarage();
-    await store.conn.callService('switch', 'turn_on', { entity_id: relay });
-    setTimeout(() => {
-      if (garageRun.dir === dir) {
+    // once: sent again after a dropped connection, it could turn the door back.
+    await store.conn.callService('cover', dir === 'closing' ? 'close_cover' : 'open_cover', { entity_id: cover }, { once: true });
+    const finish = () => {
+      if (garageRun.until === until && garageRun.dir) {
         garageRun.dir = null;
-        if (store.states[sensor]?.state === startedAs) toast(`The garage door didn't ${dir === 'opening' ? 'open' : 'close'}`);
+        if (garageNow().status === status) toast(`The garage door didn't ${dir === 'opening' ? 'open' : 'close'}`);
       }
       paintGarage();
-    }, wait * 1000 + 50);
+    };
+    setTimeout(finish, wait + 50);
+    // The remembered position changes with the press itself: if it hasn't, the command was ignored.
+    if (!measured) setTimeout(() => { if (garageNow().status === status) finish(); }, 3000);
   } catch (err) {
     garageRun.dir = null;
     toast(`Garage door: ${err.message}`);
@@ -694,16 +721,20 @@ function paintGarage(only) {
   const els = only instanceof Element ? [only] : document.querySelectorAll('[data-kind="garage"]');
   if (!config.garage || !els.length) return;
   const status = garageStatus();
-  const armed = Date.now() < garageRun.armed && garageRun.armedFor === status;
+  const { measured } = garageNow();
+  const remembered = status !== 'down' && !measured;
+  const armed = Date.now() < garageRun.armed && garageRun.armedFor === `${status} ${measured}`;
   const active = status !== 'closed' && status !== 'down';
   els.forEach((el) => {
     for (const s of Object.keys(GARAGE_TEXT)) el.classList.toggle(`is-${s}`, s === status);
     el.classList.toggle('unavailable', status === 'down');
     el.classList.toggle('moving', status === 'opening' || status === 'closing');
     el.classList.toggle('armed', armed);
+    el.classList.toggle('remembered', remembered);
     el.classList.toggle('tinted', active);
     if (active) el.style.setProperty('--temp', '#FF9F0A');
     el.querySelector('.th-now b').textContent = armed ? `Tap to ${status === 'open' ? 'close' : 'open'}` : GARAGE_TEXT[status];
+    el.querySelector('.th-now span').textContent = remembered ? 'last known' : '';
   });
 }
 

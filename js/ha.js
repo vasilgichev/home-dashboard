@@ -461,8 +461,11 @@ export class HAConnection extends EventTarget {
    * written to the socket, falsy while it was still only queued ('Not connected'). A command
    * that was written may already have run at Home Assistant, so only idempotent ones are sent
    * again; anything else is reported instead of silently repeated.
+   *
+   * once: never send it again, even if it didn't get out (the garage door must not move later,
+   * by itself).
    */
-  async callService(domain, service, data = {}) {
+  async callService(domain, service, data = {}, { once = false } = {}) {
     const { entity_id, ...serviceData } = data;
     const msg = { type: 'call_service', domain, service, service_data: serviceData, target: entity_id ? { entity_id } : undefined };
     await this.ready();
@@ -471,7 +474,7 @@ export class HAConnection extends EventTarget {
     } catch (err) {
       if (!['Connection lost', 'Not connected'].includes(err.message)) throw err;
       const repeatable = REPEATABLE.has(`${domain}.${service}`) && !Object.keys(data).some((key) => key.includes('step'));
-      if (err.sent && !repeatable) throw new Error('connection dropped, check it and try again');
+      if (once || (err.sent && !repeatable)) throw new Error('connection dropped, check it and try again');
       await this.ready(10000);
       return this.send(msg);
     }
