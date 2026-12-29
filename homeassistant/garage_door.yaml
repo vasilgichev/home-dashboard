@@ -1,51 +1,91 @@
-# Garage door for Apple Home (HomeKit Bridge): cover.garage_door
+# Garage door for Apple Home (HomeKit Bridge): a copy of what runs in Home Assistant since 29 December 2026.
 #
-# Combines the door sensor (open/closed) with the Shelly relay that pulses the opener.
-# The door stays usable while the Shelly is online, even if the door sensor drops off:
-#   - available        = only the Shelly has to be reachable
-#   - state            = from the sensor; while the sensor is offline, the last known state
-#   - open / close     = pulse the relay, but never when the sensor says the door is
-#                        already that way (a pulse only means "go the other way")
+# It is ALREADY INSTALLED, in the "template:" section of /config/configuration.yaml. Don't add this file as
+# a package as well: the door would be defined twice. It is kept here for reference and for restoring.
 #
-# Install (YAML): put this file at /config/packages/garage_door.yaml and make sure
-# configuration.yaml has
-#     homeassistant:
-#       packages: !include_dir_named packages
-# then Developer tools > YAML > Check configuration, and Restart.
-# Remove the old garage door template first so the new one keeps the name cover.garage_door.
+# Before restoring it, look at the "start" line with a timestamp in binary_sensor.garage_door_last_known.
+# It set the first position to closed, because the door was closed at that moment, and it expired an hour
+# later. Now it does nothing: with no saved position and the sensor offline, the door stays unavailable.
 
 template:
+  # Garage door for Apple Home: the Eve sensor says open or closed, the Shelly pulses the opener (1 s auto-off).
+  # While the sensor is offline the position is a best guess (binary_sensor.garage_door_last_known, below).
+  # The guess can't see the door moved by a remote or wall button, so it can be wrong until the sensor is back.
+  # The opener is a toggle, so a command only pulses when the door is, or is believed to be, the other way.
   - cover:
       - name: Garage Door
-        unique_id: garage_door_apple_home
+        unique_id: garage_door_shelly_eve
+        default_entity_id: cover.garage_door
         device_class: garage
-
-        # Only the opener has to be online for the door to work.
-        availability: "{{ has_value('switch.shelly1g4_ccba97c491c0') }}"
-
-        # Open/closed from the sensor. If the sensor is offline, keep the last known
-        # state (unknown after a restart), so Apple Home still shows the door and lets you use it.
-        state: >
-          {% if has_value('binary_sensor.garage_door_door') %}
-            {{ 'open' if is_state('binary_sensor.garage_door_door', 'on') else 'closed' }}
-          {% elif this.state in ['open', 'closed'] %}
-            {{ this.state }}
-          {% else %}
-            unknown
-          {% endif %}
-
+        availability: >-
+          {{ states('switch.shelly1g4_ccba97c491c0') in ['on', 'off']
+             and (states('binary_sensor.garage_door_door') in ['on', 'off']
+                  or states('binary_sensor.garage_door_last_known') in ['on', 'off']) }}
+        state: >-
+          {% set s = states('binary_sensor.garage_door_door') %}
+          {{ (s if s in ['on', 'off'] else states('binary_sensor.garage_door_last_known')) == 'on' }}
         open_cover:
-          # Skip if the sensor says it's already open (a pulse would close it).
           - condition: template
-            value_template: "{{ not is_state('binary_sensor.garage_door_door', 'on') }}"
+            value_template: >-
+              {% set s = states('binary_sensor.garage_door_door') %}
+              {{ s == 'off' or (s not in ['on', 'off']
+                 and states('binary_sensor.garage_door_last_known') == 'off'
+                 and now().timestamp() - (state_attr('binary_sensor.garage_door_last_known', 'last_press') or 0) > 25) }}
+          - action: switch.turn_on
+            target:
+              entity_id: switch.shelly1g4_ccba97c491c0
+        close_cover:
+          - condition: template
+            value_template: >-
+              {% set s = states('binary_sensor.garage_door_door') %}
+              {{ s == 'on' or (s not in ['on', 'off']
+                 and states('binary_sensor.garage_door_last_known') == 'on'
+                 and now().timestamp() - (state_attr('binary_sensor.garage_door_last_known', 'last_press') or 0) > 25) }}
           - action: switch.turn_on
             target:
               entity_id: switch.shelly1g4_ccba97c491c0
 
-        close_cover:
-          # Skip if the sensor says it's already closed (a pulse would open it).
-          - condition: template
-            value_template: "{{ not is_state('binary_sensor.garage_door_door', 'off') }}"
-          - action: switch.turn_on
-            target:
-              entity_id: switch.shelly1g4_ccba97c491c0
+  # The garage door's last known position: copies the sensor, and flips on each Shelly press while the sensor
+  # is offline. "unconfirmed" marks a press the sensor hasn't answered, so one made just before the sensor
+  # was noticed to be offline still counts.
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.garage_door_door
+        to: ["on", "off"]
+        id: sensor
+      - trigger: state
+        entity_id: binary_sensor.garage_door_door
+        from: ["on", "off"]
+        to: ["unavailable", "unknown"]
+        id: lost
+      - trigger: state
+        entity_id: switch.shelly1g4_ccba97c491c0
+        from: "off"
+        to: "on"
+        id: press
+      - trigger: homeassistant
+        event: start
+        id: start
+    binary_sensor:
+      - name: Garage Door Last Known
+        unique_id: garage_door_last_known
+        default_entity_id: binary_sensor.garage_door_last_known
+        state: >-
+          {% set me = states('binary_sensor.garage_door_last_known') %}
+          {% set s = states('binary_sensor.garage_door_door') %}
+          {% set waiting = state_attr('binary_sensor.garage_door_last_known', 'unconfirmed') == true
+             and now().timestamp() - (state_attr('binary_sensor.garage_door_last_known', 'last_press') or 0) < 600 %}
+          {% if s in ['on', 'off'] %}{{ s == 'on' }}
+          {% elif trigger.id == 'start' and me not in ['on', 'off'] and now().timestamp() < 1798573922 %}{{ false }}
+          {% elif me not in ['on', 'off'] %}{{ none }}
+          {% elif trigger.id == 'press' or (trigger.id == 'lost' and waiting) %}{{ me == 'off' }}
+          {% else %}{{ me == 'on' }}{% endif %}
+        attributes:
+          last_press: >-
+            {{ now().timestamp() | round(0) if trigger.id == 'press'
+               else (state_attr('binary_sensor.garage_door_last_known', 'last_press') or 0) }}
+          unconfirmed: >-
+            {% set was = state_attr('binary_sensor.garage_door_last_known', 'unconfirmed') == true %}
+            {% if trigger.id == 'press' %}{{ states('binary_sensor.garage_door_door') in ['on', 'off'] and not was }}
+            {% elif trigger.id == 'start' %}{{ was }}
+            {% else %}{{ false }}{% endif %}
