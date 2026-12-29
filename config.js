@@ -36,11 +36,17 @@ window.DASHBOARD_CONFIG = {
   // 'auto' (favorites below, or a mix of everything).
   homeShows: 'heating',
 
-  // Garage door tile on the home face: a door sensor plus a relay that pulses the opener.
-  // seconds = how long the door takes to move. confirm = needs a second tap.
+  // Garage door tile on the home face. cover = Home Assistant's garage door, the same one Apple
+  // Home uses: it works the opener, and remembers the position while the sensor is offline.
+  // sensor = the door sensor, to tell a measured position from a remembered one.
+  // switch = the opener's relay, only to see that it isn't busy. lastKnown = when it was last pressed.
+  // seconds = how long the door takes to move. confirm = needs a second tap (always, while the
+  // position is only remembered).
   garage: {
     name: 'Garage Door',
+    cover: 'cover.garage_door',
     sensor: 'binary_sensor.garage_door_door',
+    lastKnown: 'binary_sensor.garage_door_last_known',
     switch: 'switch.shelly1g4_ccba97c491c0',
     camera: 'camera.192_168_68_58', // shown beside the door; leave out for a small tile
     seconds: 15,
@@ -296,7 +302,8 @@ window.DASHBOARD_CONFIG = {
   // Entities and rooms you never want to see.
   hiddenEntities: [
     'switch.shelly1g4_ccba97c491c0', // garage opener: only through the garage tile
-    'cover.garage_door', // the same door for Apple Home; the garage tile already shows it
+    'cover.garage_door', // only through the garage tile
+    'binary_sensor.garage_door_last_known', // its remembered position, for the garage tile
     'media_player.unnamed_room', // Era 300 surrounds: they play with the Arc
     'media_player.unnamed_room_2',
     // Music Assistant copies of the TVs, Apple TV and Mac (not used for music)

@@ -20,6 +20,8 @@ export class FakeHA {
     this.todos = [];
     this.sockets = new Set();
     this.subs = [];
+    this.calls = []; // every service call but the dashboard's own log lines
+    this.onCall = null; // runs for each of those, before the page gets its answer
   }
 
   /** Adds an entity without telling the page (before it loads). */
@@ -127,6 +129,11 @@ export class FakeHA {
         reply = result({});
         break;
       case 'call_service':
+        if (msg.domain !== 'system_log') {
+          const call = { domain: msg.domain, service: msg.service, entity_id: msg.target?.entity_id };
+          this.calls.push(call);
+          this.onCall?.(call);
+        }
         if (msg.service === 'add_item') {
           this.todos.push({ uid: String(this.todos.length + 1), summary: msg.service_data?.item, status: 'needs_action' });
         }

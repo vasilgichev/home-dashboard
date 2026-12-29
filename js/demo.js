@@ -197,7 +197,7 @@ export const DEMO_GROUPS = [
   { name: 'Second Bedroom', small: true, entities: ['climate.second_bedroom'], labels: { 'climate.second_bedroom': 'Bedroom' }, with: ['climate.second_bathroom'] },
 ];
 
-export const DEMO_GARAGE = { name: 'Garage Door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', camera: 'camera.garage', seconds: 4 };
+export const DEMO_GARAGE = { name: 'Garage Door', cover: 'cover.garage_door', sensor: 'binary_sensor.garage_contact', switch: 'switch.garage_relay', camera: 'camera.garage', seconds: 4 };
 
 export const DEMO_MUSIC = {
   assistant: 'demo-assistant',
@@ -375,7 +375,10 @@ export class DemoConnection extends EventTarget {
         if (id === 'switch.garage_relay') setTimeout(() => this.set(id, 'off'), 1000); // a pulse
         if (id === 'switch.garage_relay') {
           const open = this.states.get('binary_sensor.garage_contact').state === 'on';
-          setTimeout(() => this.set('binary_sensor.garage_contact', open ? 'off' : 'on'), open ? 3500 : 800);
+          setTimeout(() => {
+            this.set('binary_sensor.garage_contact', open ? 'off' : 'on');
+            this.set('cover.garage_door', open ? 'closed' : 'open');
+          }, open ? 3500 : 800);
         }
         return undefined;
       }
@@ -385,8 +388,10 @@ export class DemoConnection extends EventTarget {
       case 'fan.toggle': return this.set(id, on ? 'off' : 'on', { percentage: on ? 0 : a.percentage || 50 });
       case 'fan.set_percentage': return this.set(id, data.percentage > 0 ? 'on' : 'off', { percentage: data.percentage });
       case 'fan.turn_off': return this.set(id, 'off', { percentage: 0 });
-      case 'cover.open_cover': return this.set(id, 'open', { current_position: 100 });
-      case 'cover.close_cover': return this.set(id, 'closed', { current_position: 0 });
+      case 'cover.open_cover':
+      case 'cover.close_cover':
+        if (id === 'cover.garage_door') return this.apply('switch', 'turn_on', 'switch.garage_relay', {}); // presses the opener
+        return service === 'open_cover' ? this.set(id, 'open', { current_position: 100 }) : this.set(id, 'closed', { current_position: 0 });
       case 'cover.stop_cover': return undefined;
       case 'cover.set_cover_position': return this.set(id, data.position > 0 ? 'open' : 'closed', { current_position: data.position });
       case 'lock.lock': return this.set(id, 'locked');

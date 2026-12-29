@@ -176,3 +176,163 @@ test('Music: opening and closing the panel leaves no keyboard listeners behind',
   for (const key of ['a', 'b']) dash.doc.body.dispatchEvent(new dash.win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   equal(dash.$('.sheet.music .mu-search input').value, 'ab', 'search');
 });
+
+/* ---------------- garage door: a pretend one, never the real ---------------- */
+
+const DOOR = 'cover.garage_door';
+const DOOR_SENSOR = 'binary_sensor.garage_door_door';
+const DOOR_RELAY = 'switch.shelly1g4_ccba97c491c0';
+const DOOR_MEMORY = 'binary_sensor.garage_door_last_known';
+const TAP_GAP = 800; // longer than a double tap
+
+const seconds = () => Math.round(Date.now() / 1000);
+
+/** Home Assistant's side of the door: the cover follows the sensor, or the memory while that is offline. */
+const garage = (ha, { sensor, remembered = 'off', pressedAgo = 1000 }) => {
+  basics(ha);
+  const position = ['on', 'off'].includes(sensor) ? sensor : remembered;
+  ha.entity(DOOR_SENSOR, sensor);
+  ha.entity(DOOR_RELAY, 'off');
+  ha.entity(DOOR_MEMORY, remembered, { last_press: seconds() - pressedAgo });
+  ha.entity(DOOR, { on: 'open', off: 'closed' }[position] || 'unavailable');
+  ha.onCall = ({ domain, service }) => {
+    // With the sensor online the position only changes when the sensor reports it.
+    if (domain !== 'cover' || ['on', 'off'].includes(ha.states.get(DOOR_SENSOR).state)) return;
+    ha.set(DOOR_MEMORY, service === 'open_cover' ? 'on' : 'off', { last_press: seconds() });
+    ha.set(DOOR, service === 'open_cover' ? 'open' : 'closed');
+  };
+};
+
+const openGarage = async (open) => {
+  const dash = await open();
+  await loaded(dash);
+  await until(() => dash.$('.garage .g-control'), 'the garage tile');
+  return dash;
+};
+const label = (dash) => dash.$('.garage .th-now b').textContent;
+const mark = (dash) => dash.$('.garage .th-now span').textContent;
+const press = (dash) => tap(dash, dash.$('.garage .g-control'));
+const confirmPress = async (dash) => { press(dash); await wait(TAP_GAP); press(dash); };
+const sent = (ha) => ha.calls.map((c) => `${c.domain}.${c.service} ${c.entity_id}`);
+const toastSays = (dash, text) => until(() => [...dash.doc.querySelectorAll('.toast')].some((t) => t.textContent.includes(text)), `the message "${text}"`);
+
+test('Garage: sensor online, shows its reading, and a second tap opens it through the cover', async (ha, open) => {
+  garage(ha, { sensor: 'off', remembered: 'on' });
+  const dash = await openGarage(open);
+  equal([label(dash), mark(dash)], ['Closed', ''], 'tile');
+  press(dash);
+  equal([label(dash), sent(ha)], ['Tap to open', []], 'after one tap');
+  await wait(TAP_GAP);
+  press(dash);
+  await until(() => ha.calls.length, 'the command');
+  await until(() => label(dash) === 'Opening…', 'Opening');
+  await confirmPress(dash); // already moving: nothing more is sent
+  equal(sent(ha), [`cover.open_cover ${DOOR}`], 'commands');
+});
+
+test('Garage: a double tap or a flurry of taps never moves the door', async (ha, open) => {
+  garage(ha, { sensor: 'on' });
+  const dash = await openGarage(open);
+  press(dash);
+  press(dash);
+  for (let i = 0; i < 8; i += 1) { await wait(150); press(dash); }
+  await wait(300);
+  equal(sent(ha), [], 'commands');
+});
+
+test('Garage: one tap wears off after a few seconds', async (ha, open) => {
+  garage(ha, { sensor: 'off' });
+  const dash = await openGarage(open);
+  press(dash);
+  await wait(4500);
+  equal(label(dash), 'Closed', 'tile');
+  press(dash);
+  await wait(300);
+  equal([label(dash), sent(ha)], ['Tap to open', []], 'after a late second tap');
+});
+
+test('Garage: sensor offline, shows the remembered position as such, and still works', async (ha, open) => {
+  garage(ha, { sensor: 'unavailable', remembered: 'on' });
+  const dash = await openGarage(open);
+  equal([label(dash), mark(dash)], ['Open', 'last known'], 'tile');
+  await confirmPress(dash);
+  await until(() => ha.calls.length, 'the command');
+  await until(() => label(dash) === 'Closing…', 'Closing');
+  await wait(3500); // the check for an ignored command must not stop it
+  equal([label(dash), sent(ha)], ['Closing…', [`cover.close_cover ${DOOR}`]], 'while moving');
+});
+
+test('Garage: no sensor and nothing remembered says No Response, and taps do nothing', async (ha, open) => {
+  garage(ha, { sensor: 'unavailable', remembered: 'unknown' });
+  const dash = await openGarage(open);
+  equal([label(dash), mark(dash)], ['No Response', ''], 'tile');
+  await confirmPress(dash);
+  await wait(300);
+  equal(sent(ha), [], 'commands');
+});
+
+test('Garage: without the cover it is No Response, even with the sensor online', async (ha, open) => {
+  garage(ha, { sensor: 'on' });
+  ha.entity(DOOR, 'unavailable');
+  const dash = await openGarage(open);
+  equal(label(dash), 'No Response', 'tile');
+  await confirmPress(dash);
+  await wait(300);
+  equal(sent(ha), [], 'commands');
+});
+
+for (const [sensor, name] of [['unavailable', 'offline'], ['on', 'online']]) {
+  test(`Garage: sensor ${name}, moved a moment ago from elsewhere, refuses`, async (ha, open) => {
+    garage(ha, { sensor, remembered: 'on', pressedAgo: 5 });
+    const dash = await openGarage(open);
+    await confirmPress(dash);
+    await toastSays(dash, 'just been moved');
+    equal([label(dash), sent(ha)], ['Open', []], 'after the message');
+  });
+}
+
+test('Garage: the sensor going offline between the two taps cancels the first', async (ha, open) => {
+  garage(ha, { sensor: 'off' });
+  const dash = await openGarage(open);
+  press(dash);
+  ha.set(DOOR_SENSOR, 'unavailable');
+  await until(() => mark(dash) === 'last known', 'the mark');
+  equal(label(dash), 'Closed', 'tile');
+  await wait(TAP_GAP);
+  press(dash);
+  await wait(300);
+  equal([label(dash), sent(ha)], ['Tap to open', []], 'after the second tap');
+});
+
+test('Garage: the door changing between the last update and the command stops it', async (ha, open) => {
+  garage(ha, { sensor: 'off' });
+  const dash = await openGarage(open);
+  press(dash);
+  await wait(TAP_GAP);
+  ha.entity(DOOR_SENSOR, 'on'); // the page hasn't heard yet
+  ha.entity(DOOR, 'open');
+  press(dash);
+  await toastSays(dash, 'just changed');
+  equal(sent(ha), [], 'commands');
+});
+
+test('Garage: a command Home Assistant ignores is reported, not shown as Opening', async (ha, open) => {
+  garage(ha, { sensor: 'unavailable' });
+  ha.onCall = null;
+  const dash = await openGarage(open);
+  await confirmPress(dash);
+  await until(() => ha.calls.length, 'the command');
+  await toastSays(dash, "didn't open");
+  equal(label(dash), 'Closed', 'tile');
+});
+
+test('Garage: a command cut off by a lost connection is never sent again', async (ha, open) => {
+  garage(ha, { sensor: 'on' });
+  ha.onCall = () => ha.dropAll();
+  const dash = await openGarage(open);
+  await confirmPress(dash);
+  await toastSays(dash, 'connection dropped');
+  await until(() => dash.status() === '', 'the connection');
+  await wait(1500);
+  equal(sent(ha), [`cover.close_cover ${DOOR}`], 'commands');
+});
