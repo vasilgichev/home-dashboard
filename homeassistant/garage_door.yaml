@@ -1,0 +1,51 @@
+# Garage door for Apple Home (HomeKit Bridge): cover.garage_door
+#
+# Combines the door sensor (open/closed) with the Shelly relay that pulses the opener.
+# The door stays usable while the Shelly is online, even if the door sensor drops off:
+#   - available        = only the Shelly has to be reachable
+#   - state            = from the sensor; while the sensor is offline, the last known state
+#   - open / close     = pulse the relay, but never when the sensor says the door is
+#                        already that way (a pulse only means "go the other way")
+#
+# Install (YAML): put this file at /config/packages/garage_door.yaml and make sure
+# configuration.yaml has
+#     homeassistant:
+#       packages: !include_dir_named packages
+# then Developer tools > YAML > Check configuration, and Restart.
+# Remove the old garage door template first so the new one keeps the name cover.garage_door.
+
+template:
+  - cover:
+      - name: Garage Door
+        unique_id: garage_door_apple_home
+        device_class: garage
+
+        # Only the opener has to be online for the door to work.
+        availability: "{{ has_value('switch.shelly1g4_ccba97c491c0') }}"
+
+        # Open/closed from the sensor. If the sensor is offline, keep the last known
+        # state (unknown after a restart), so Apple Home still shows the door and lets you use it.
+        state: >
+          {% if has_value('binary_sensor.garage_door_door') %}
+            {{ 'open' if is_state('binary_sensor.garage_door_door', 'on') else 'closed' }}
+          {% elif this.state in ['open', 'closed'] %}
+            {{ this.state }}
+          {% else %}
+            unknown
+          {% endif %}
+
+        open_cover:
+          # Skip if the sensor says it's already open (a pulse would close it).
+          - condition: template
+            value_template: "{{ not is_state('binary_sensor.garage_door_door', 'on') }}"
+          - action: switch.turn_on
+            target:
+              entity_id: switch.shelly1g4_ccba97c491c0
+
+        close_cover:
+          # Skip if the sensor says it's already closed (a pulse would open it).
+          - condition: template
+            value_template: "{{ not is_state('binary_sensor.garage_door_door', 'off') }}"
+          - action: switch.turn_on
+            target:
+              entity_id: switch.shelly1g4_ccba97c491c0
