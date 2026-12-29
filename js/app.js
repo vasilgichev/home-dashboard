@@ -1767,6 +1767,28 @@ function showSignInAgain() {
   });
 }
 
+function showConnectionProblem() {
+  // Real pages on screen mean there is something to show, so only hint at the trouble.
+  if (store.pages[0]?.id) {
+    showStatus('Reconnecting…');
+    return;
+  }
+  showStatus(`Couldn't reach Home Assistant${store.hassUrl ? ` at ${store.hassUrl}` : ''}.${store.conn instanceof HAConnection ? ' Trying again…' : ''}`, {
+    error: true,
+    action: { label: 'Settings', run: openSettings },
+  });
+}
+
+// Connected, but loading the data failed. Wait before starting over: every login resets the
+// reconnect backoff, so without this the page would reconnect many times a second.
+function reloadLater() {
+  const { ws } = store.conn;
+  setTimeout(() => {
+    // The connection may have dropped and come back by itself; a working one must not be dropped.
+    if (store.conn.ws === ws) store.conn.reconnectNow();
+  }, 5000);
+}
+
 /* ---------------- idle & chrome ---------------- */
 
 let lastTouch = Date.now();
@@ -2047,8 +2069,9 @@ async function start() {
       const auth = await resolveAuth(config);
       store.hassUrl = auth.hassUrl;
       store.conn = new HAConnection(auth.hassUrl, auth.getToken);
-      await store.conn.connect();
-      store.conn.addEventListener('disconnected', () => { showStatus('Reconnecting…'); paintGarage(); });
+      // The listeners must be in place before the first connect(): the connection is what retries,
+      // but they are what reloads the page's data and clears the error once a retry succeeds.
+      store.conn.addEventListener('disconnected', () => { showConnectionProblem(); paintGarage(); });
       // A login Home Assistant no longer accepts: stop and ask for a fresh sign-in.
       store.conn.addEventListener('auth_invalid', showSignInAgain);
       store.conn.addEventListener('reconnected', async () => {
@@ -2057,10 +2080,11 @@ async function start() {
           showStatus('');
         } catch (err) {
           console.error('Reload after reconnect failed', err);
-          showStatus('Reconnecting…');
-          store.conn.reconnectNow(); // drop the socket so the reconnect (and reload) is retried
+          showConnectionProblem();
+          reloadLater();
         }
       });
+      await store.conn.connect();
     }
     await loadEverything();
     showStatus('');
@@ -2073,9 +2097,15 @@ async function start() {
     if (loginProblem) {
       showSignInAgain();
     } else {
-      showStatus(`Couldn't reach Home Assistant${store.hassUrl ? ` at ${store.hassUrl}` : ''}.`, { error: true, action: { label: 'Settings', run: openSettings } });
+      // Only a live HAConnection can be reconnected (a demo or an unresolved auth has none).
+      if (store.conn instanceof HAConnection) {
+        if (store.conn.connected) reloadLater(); else store.conn.scheduleReconnect();
+      }
+      showConnectionProblem();
     }
-    store.pages = [{ id: 'clock', type: 'clock', label: 'Clock' }];
+    // render() keeps the id of the page it already shows, so an empty one makes it fall
+    // back to the page saved in sessionStorage once the connection is back.
+    store.pages = [{ id: '', type: 'clock', label: 'Clock' }];
     $('#pager').innerHTML = '';
     $('#pager').appendChild(renderPage(store.pages[0]));
     tickClock();
